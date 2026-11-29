@@ -221,7 +221,11 @@ body[data-active-mode="tech"] .report-evidence-shortcut small{color:var(--muted)
 .journey-body{margin-top:8px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--line);display:grid;gap:4px}
 .journey-body strong{font-size:1.16rem;overflow-wrap:anywhere}.journey-body small{color:var(--muted)}
 .journey-actions{margin-top:8px}.journey-actions button{min-height:44px;min-width:0}.journey-actions .primary{flex:1}
-#journeyList{background:transparent;color:var(--brand-2);border:0;padding:0 8px;font:inherit;font-weight:600;cursor:pointer}
+#journeyEdit,#journeyMore{min-height:44px;background:transparent;color:var(--brand-2);border:0;padding:0 8px;font:inherit;font-weight:600;cursor:pointer}
+.client-journey [hidden],#journeyRows:empty{display:none!important}
+.journey-row{width:100%;min-height:46px;display:flex;align-items:center;gap:10px;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;color:var(--text);font:inherit;padding:9px 2px;cursor:pointer}
+.journey-row span:first-child{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
+.journey-row small{white-space:nowrap}.journey-row span:last-child{color:var(--brand-2)}
 .journey-fault{margin-top:12px}.journey-fault button{width:100%;min-height:44px}
 .hub-tile{position:relative;padding:16px;min-height:94px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:16px;font:inherit;cursor:pointer}
 .hub-tile svg{color:var(--brand-2)}

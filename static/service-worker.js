@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hsc-shell-v65';
+const CACHE_NAME = 'hsc-shell-v66';
 const SAFE_ASSETS = [
   '/static/hsc_theme.css',
   '/static/hsc_theme.js',
