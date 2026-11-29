@@ -144,6 +144,13 @@
 
     <div id="msg" class="flash" role="status"></div>
     <section id="quoteOrigin" hidden aria-label="Cotización de origen"><small>Cotización de origen</small><strong id="quoteOriginName"></strong><span id="quoteOriginMeta"></span></section>
+    <section id="quoteLoadNotice" class="card" hidden aria-label="Carga de cotización">
+      <p id="quoteLoadStatus" role="status"></p>
+      <div id="quoteLoadActions" hidden><p>Ambas opciones abren el formulario de nuevo. No se conservan los cambios sin guardar.</p>
+        <button type="button" class="btn btn-primary" id="retryQuote">Reintentar</button>
+        <a class="btn" href="/facturas/nueva">Crear factura sin vínculo</a>
+      </div>
+    </section>
     <dialog id="cliente-dialog" aria-labelledby="cliente-titulo">
       <div class="picker-head"><strong id="cliente-titulo">Elegir cliente</strong><button class="btn" type="button" id="cliente-cerrar">Cerrar</button></div>
       <label for="cliente-busca">Buscar por nombre</label><input type="search" id="cliente-busca" placeholder="Escribe el nombre del cliente…" autocomplete="off">
@@ -344,6 +351,7 @@
 
   <script>
     const pageQuoteId = new URLSearchParams(location.search).get('quote_id') || '';
+    let quoteReady = !pageQuoteId;
     const pageTemplateId = new URLSearchParams(location.search).get('template_id') || '';
     const pageScheduleId = new URLSearchParams(location.search).get('schedule_id') || '';
     const stampStorageKey = `hsc-stamp-request:${pageQuoteId || 'manual'}`;
@@ -944,12 +952,21 @@
     (async function prefillFromQuote(){
       const qid = pageQuoteId;
       if(!qid) return;
-
+      const notice=document.getElementById('quoteLoadNotice'), status=document.getElementById('quoteLoadStatus');
+      const actions=document.getElementById('quoteLoadActions'), review=document.getElementById('btnTimbrar');
+      notice.hidden=false;review.disabled=true;status.textContent='Cargando la cotización de origen…';
+      document.getElementById('retryQuote').onclick=()=>location.reload();
+      let expired=false;
+      const controller=new AbortController();
+      const fail=text=>{status.textContent=text;actions.hidden=false;review.disabled=true;};
+      const timer=setTimeout(()=>{expired=true;controller.abort();fail('La cotización tardó demasiado. No se puede timbrar con este vínculo.');},30000);
       try{
-        const r = await fetch('/api/cotizaciones/' + encodeURIComponent(qid), {headers:{'Accept':'application/json'}});
-        if(!r.ok) { msg(false,'No se pudo cargar la cotización.'); return; }
+        const r = await fetch('/api/cotizaciones/' + encodeURIComponent(qid), {headers:{'Accept':'application/json'},signal:controller.signal});
+        if(!r.ok)throw Error('No se pudo consultar la cotización.');
         const data = await r.json();
-        if(!data.ok){ msg(false, data.error?.message || 'Cotización no disponible'); return; }
+        if(expired)return;
+        if(!data.ok)throw Error('La cotización no está disponible.');
+        if(!Array.isArray(data.items)||!data.items.length)throw Error('La cotización no tiene conceptos para facturar.');
         pageQuoteFolio = String(data.folio || '').trim();
         pageQuoteBranch = String(data.sucursal || '').trim();
         document.getElementById('aliasFactura').value=data.nombre_documento||'';
@@ -979,6 +996,7 @@
           uso: rec.uso_cfdi || 'G03',
           ...(window.invoiceClientPaymentDefaults?window.invoiceClientPaymentDefaults(pageClientName):{})
         });
+        if(expired)return;
         updateFiscalStatus();
 
         // Items
@@ -998,12 +1016,13 @@
           }
           render();
           calc();
+          quoteReady=true;notice.hidden=true;review.disabled=false;
           msg(true, `Cotización ${data.folio || data.id} cargada.`);
           setTimeout(()=>{ document.getElementById('msg').className='flash'; }, 1200);
         }
       }catch(e){
-        msg(false, 'Error al cargar cotización: ' + e.message);
-      }
+        if(!expired)fail('No se completó la carga de la cotización. '+(e instanceof SyntaxError?'El servidor no devolvió los datos esperados.':e.message));
+      }finally{clearTimeout(timer);}
     })();
 
     // -------- Timbrar ----------
@@ -1072,6 +1091,7 @@
       stampConfirmModal.classList.add('show');
     }
     async function openStampConfirmation(){
+      if(!quoteReady)return;
       lastValidationError = '';
       if(!valReceptor() || !valConceptos()){
         showStampError(lastValidationError || 'Revisa los datos marcados antes de continuar.');
@@ -1115,6 +1135,7 @@
     }
 
     async function performStamp(){
+      if(!quoteReady)return;
       if(!valReceptor() || !valConceptos()) return;
 
       const stampButton = document.getElementById('btnTimbrar');
