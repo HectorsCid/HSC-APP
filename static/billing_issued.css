@@ -1,0 +1,45 @@
+.layout .side {background:#10294a;color:#f3f8ff}
+.side .logo {color:#fff}
+.side .nav .btn {background:transparent;border-color:transparent;color:#e1ebf6;font-weight:600}
+.side .nav .btn:hover {background:#234466}
+.side .nav .btn-primary {background:#1665cb;color:white}
+.layout .tab:not(.active) {background:transparent;border-color:transparent;color:var(--muted)}
+.layout .tab.active {background:var(--brand-soft);color:var(--ink);border-color:var(--line)}
+#panelEmitidas {font-family:system-ui,sans-serif}
+#panelEmitidas h2 {font-size:1.08rem;letter-spacing:-.02em;margin:.6rem .65rem .9rem}
+#tbl {display:table;width:100%;table-layout:fixed;border-collapse:collapse}
+#tbl thead {display:table-header-group}
+#tbl tbody {display:table-row-group}
+#tbl tr {display:table-row;min-height:0}
+#tbl tr[hidden] {display:none}
+#tbl th,#tbl tbody td {display:table-cell;vertical-align:middle;padding:.8rem .6rem;width:auto;white-space:normal;overflow-wrap:anywhere;overflow:visible;color:var(--ink);font-size:.84rem;font-weight:400;text-align:left;letter-spacing:normal}
+#tbl th {position:sticky;top:0;background:var(--soft);z-index:1;font-size:.75rem;font-weight:650;color:var(--muted)}
+#tbl th:first-child {width:32%}
+#tbl small {display:block;margin-top:.2rem;font-size:.74rem;color:var(--muted)}
+#tbl .issued-name {color:var(--ink);font-weight:650;text-decoration:none}
+#tbl .issued-name:hover {text-decoration:underline}
+#tbl .issued-amount strong {display:block;font-variant-numeric:tabular-nums}
+#tbl .issued-amount .badge {width:auto;margin-top:.2rem}
+#tbl .issued-amount .red {background:#fff1d6;color:#754807;border-color:transparent}
+#tbl .issued-state {font-weight:600;font-size:.77rem}
+#tbl .invoice-canceled .issued-state {color:var(--danger)}
+#tbl .issued-state.sent {color:var(--ok)}
+#tbl .issued-quick .btn,#tbl .issued-tools .btn {min-height:34px;padding:.35rem .55rem;font-size:.78rem}
+#tbl .issued-quick .btn {margin:2px}
+#tbl .btn-mail-pending {background:#116968!important;color:white!important;border-color:transparent!important}
+#tbl .issued-details td {background:var(--soft);padding:.8rem!important;text-align:left}
+#tbl .issued-tools {display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-top:.6rem}
+#panelEmitidas .issued-pending-section {margin-top:.8rem;min-height:0}
+.issued-pending-section summary {cursor:pointer;font-weight:650;padding:.25rem}
+@media(max-width:700px) {
+  #tbl,#tbl tbody {display:block}
+  #tbl thead {display:none}
+  #tbl tbody tr {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem .7rem;padding:.8rem}
+  #tbl tbody tr[hidden] {display:none}
+  #tbl tbody td {display:block;padding:0;margin:0;align-self:center;min-height:0}
+  #tbl td:nth-child(1) {grid-area:1/1}
+  #tbl td:nth-child(2) {grid-area:2/1;color:var(--muted)}
+  #tbl td:nth-child(3) {grid-area:1/2;text-align:right}
+  #tbl td:nth-child(4) {grid-area:3/1}
+  #tbl td:nth-child(5) {grid-area:3/2;text-align:right}
+}

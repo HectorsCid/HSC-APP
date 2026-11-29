@@ -245,6 +245,7 @@
   }
 </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='billing_balance_layout.css', v='2') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='billing_issued.css', v='1') }}">
 <script src="/static/quick_payment.js?v=2"></script>
 <style>
   #issuedPendingList .actions{flex-wrap:wrap;justify-content:flex-end}
@@ -279,13 +280,13 @@
     <div class="logo">HSC</div>
     <div class="nav">
       <a class="btn" href="/inicio-app"><svg class="line-icon" aria-hidden="true"><use href="#i-home"/></svg>Inicio app</a>
-      <a class="btn" href="/articulos-servicios"><svg class="line-icon" aria-hidden="true"><use href="#i-box"/></svg>Artículos y servicios</a>
+      <a class="btn" href="/articulos-servicios" title="Artículos y servicios"><svg class="line-icon" aria-hidden="true"><use href="#i-box"/></svg>Servicios</a>
       <a class="btn btn-primary" href="/facturas/nueva"><svg class="line-icon" aria-hidden="true"><use href="#i-plus"/></svg>Nueva factura</a>
       <a class="btn" href="/pagos/nuevo"><svg class="line-icon" aria-hidden="true"><use href="#i-card"/></svg>Complemento</a>
       <a class="btn" href="/clientes"><svg class="line-icon" aria-hidden="true"><use href="#i-user"/></svg>Clientes</a>
       <a class="btn" href="/cotizaciones"><svg class="line-icon" aria-hidden="true"><use href="#i-file"/></svg>Cotizaciones</a>
       <a class="btn" href="/cerrar-sesion"><svg class="line-icon" aria-hidden="true"><use href="#i-exit"/></svg>Cerrar sesión</a>
-      {% if session.get('hsc_authenticated') and session.get('hsc_role', 'admin') == 'admin' %}<a class="btn" href="/diagnostico">⚙ Diagnóstico y correo</a>{% endif %}
+      {% if session.get('hsc_authenticated') and session.get('hsc_role', 'admin') == 'admin' %}<a class="btn" href="/diagnostico" title="Diagnóstico y correo">⚙ Diagnóstico</a>{% endif %}
       <!-- eliminado: visor fiscal -->
     </div>
   </aside>
@@ -326,29 +327,25 @@
     </div>
 
     <div class="card" id="panelEmitidas">
+      <h2>Facturas emitidas</h2>
       <div class="table-wrap">
         <table id="tbl">
           <thead>
             <tr>
-              <th>Receptor</th>
-              <th>RFC</th>
+              <th>Cliente</th>
               <th>Fecha</th>
-              <th>Total (MXN)</th>
-              <th>Estatus</th>
-              <th>Método</th>
-              <th>Tipo</th>
-              <th>Estatus de pago</th>
-              <th class="td-uuid">Folio fiscal</th>
-              <th class="td-acciones">Acciones</th>
+              <th>Importe</th>
+              <th>Estado</th>
+              <th>Acciones</th>
             </tr>
           </thead>
           <tbody></tbody>
         </table>
       </div>
-      <section class="balance-section issued-pending-section">
-        <h3>Facturas pendientes de complemento</h3>
+      <details class="balance-section issued-pending-section">
+        <summary>Pendientes de complemento</summary>
         <div class="balance-pending" id="issuedPendingList"></div>
-      </section>
+      </details>
     </div>
 
     <div class="card" id="panelRecibidas" style="display:none">
@@ -644,7 +641,7 @@ async function load(reuse=false){
   const version=++issuedLoadVersion;
   const pendingList=document.getElementById('issuedPendingList');
   pendingList.innerHTML='<div class="empty-state">Cargando…</div>';
-  tbody.innerHTML = '<tr><td colspan="10">Cargando…</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="5">Cargando…</td></tr>';
   try{
     const scope=$('#issuedScope').value, month=$('#mes').value, year=$('#issuedYear').value;
     const start=scope==='month'?month:scope==='year'?year+'-01':$('#issuedFrom').value;
@@ -676,7 +673,7 @@ async function load(reuse=false){
     renderPendingComplements(pendingList,pendingFromIssued(rows));
     tbody.innerHTML='';
     if(!rows.length){
-      tbody.innerHTML = '<tr><td colspan="10" style="grid-column:1/-1;text-align:center;color:var(--muted);padding:42px 10px">No hay comprobantes para este periodo y búsqueda.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" style="grid-column:1/-1;text-align:center;color:var(--muted);padding:42px 10px">No hay comprobantes para este periodo y búsqueda.</td></tr>';
       return;
     }
     for(const x of rows){
@@ -691,30 +688,30 @@ async function load(reuse=false){
           (x.payment_method==='PUE' ? '<span class="badge green">Completo</span>' :
             (x.payment_count ? `<span class="badge gray" title="Pagado: $${Number(x.paid_amount||0).toLocaleString('es-MX',{minimumFractionDigits:2})}; resta: $${Number(x.remaining_balance||0).toLocaleString('es-MX',{minimumFractionDigits:2})}">Parcial ${x.payment_count}</span>` : '<span class="badge red">Sin pagos</span>'))));
 
-      tr.innerHTML = `
-        <td title="${escAttr(x.customer_name)}">${x.customer_name||''}</td>
-        <td>${x.customer_tax_id||''}</td>
-        <td>${(x.date||'').slice(0,10)}</td>
-        <td>$${Number(x.total||0).toLocaleString('es-MX',{minimumFractionDigits:2})}</td>
-        <td>${x.status_label||x.status||''}</td>
-        <td><span class="badge gray" ${x.type==='P'?'title="El método PUE/PPD no aplica en complementos de pago"':''}>${x.type==='P'?'N/A':(x.payment_method||'—')}</span></td>
-        <td>${tipoBadge(x.type)}</td>
-        <td>${pagoStatus}</td>
-        <td class="td-uuid" title="${x.uuid||''}">${x.uuid||''}</td>
-        <td class="td-acciones">
-          <a class="btn" href="/api/invoices/${x.id}/pdf" target="_blank">${lineIcon('eye')}Ver</a>
-          <a class="btn" href="/api/invoices/${x.id}/pdf" target="_blank">${lineIcon('file')}PDF</a>
-          <a class="btn" href="/api/invoices/${x.id}/xml" target="_blank">${lineIcon('file')}XML</a>
-          <button class="btn ${x.email_delivery?.sent ? '' : 'btn-mail-pending'}"
+      const pdf='/api/invoices/'+encodeURIComponent(x.id)+'/pdf';
+      const moreId='issued-more-'+tbody.children.length;
+      const emailAction=`<button class="btn ${x.email_delivery?.sent ? '' : 'btn-mail-pending'}"
                   data-email-send="${escAttr(x.id)}"
                   data-email="${escAttr(x.customer_email)}"
                   data-folio="${escAttr(x.folio || x.uuid)}"
                   data-rfc="${escAttr(x.customer_tax_id)}"
-                  data-cliente="${escAttr(x.customer_name)}" title="${x.email_delivery?.sent ? `Enviada ${escAttr(x.email_delivery.last_sent_at || '')}` : 'Correo pendiente de enviar'}">${lineIcon(x.email_delivery?.sent ? 'check' : 'mail')}${x.email_delivery?.sent ? 'Enviada' : 'Enviar'}</button>
+                  data-cliente="${escAttr(x.customer_name)}" title="${x.email_delivery?.sent ? `Enviada ${escAttr(x.email_delivery.last_sent_at || '')}` : 'Correo pendiente de enviar'}">${lineIcon(x.email_delivery?.sent ? 'check' : 'mail')}${x.email_delivery?.sent ? 'Enviada' : 'Enviar'}</button>`;
+      tr.innerHTML = `
+        <td><a class="issued-name" href="${pdf}" target="_blank">${escAttr(x.customer_name||'Sin receptor')}</a><small>${x.type==='P'?'Complemento de pago':x.type==='E'?'Nota de crédito':'Factura'} ${escAttr(x.folio||'sin folio')}${x.type!=='P'&&x.payment_method?' · '+escAttr(x.payment_method):''}</small></td>
+        <td>${escAttr((x.date||'').slice(0,10))}</td>
+        <td class="issued-amount"><strong>${moneyMx(x.total)}</strong>${pagoStatus}</td>
+        <td><span class="issued-state ${lifecycle.state==='active'&&x.email_delivery?.sent?'sent':''}">${lifecycle.state==='active'?(x.email_delivery?.sent?'✓ Enviada':'Por enviar'):escAttr(lifecycle.label)}</span></td>
+        <td class="issued-quick">${!x.email_delivery?.sent&&!lifecycle.blocksPayment?emailAction:`<a class="btn" href="${pdf}" target="_blank">Ver</a>`}<button type="button" class="btn issued-toggle" aria-label="Más opciones de la factura ${escAttr(x.folio||x.id)}" aria-controls="${moreId}" aria-expanded="false">⋯</button></td>`;
+      const extra=document.createElement('tr');extra.className='issued-details';extra.id=moreId;extra.hidden=true;
+      extra.innerHTML=`<td colspan="5"><small>RFC: ${escAttr(x.customer_tax_id||'—')} · Folio fiscal: ${escAttr(x.uuid||'—')}</small>
+        <div class="issued-tools">${tipoBadge(x.type)}
+          <a class="btn" href="${pdf}" target="_blank">Ver PDF</a>
+          <a class="btn" href="/api/invoices/${encodeURIComponent(x.id)}/xml" target="_blank">XML</a>
+          ${x.email_delivery?.sent||lifecycle.blocksPayment?emailAction:''}
           ${
             (x.type==='I' && x.payment_method==='PPD' && !x.paid && !lifecycle.blocksPayment)
-              ? `<button class="btn" title="Generar complemento de pago" aria-label="Generar complemento de pago" data-goto="/pagos/nuevo?invoice_id=${encodeURIComponent(x.id)}&uuid=${encodeURIComponent(x.uuid||'')}" data-key="rep-${x.id}">${lineIcon('card')}Comp.</button>`
-              : '<span class="action-slot" aria-hidden="true"></span>'
+              ? `<button class="btn" title="Generar complemento de pago" aria-label="Generar complemento de pago" data-goto="/pagos/nuevo?invoice_id=${encodeURIComponent(x.id)}&uuid=${encodeURIComponent(x.uuid||'')}" data-key="rep-${x.id}">${lineIcon('card')}Generar complemento</button>`
+              : ''
           }
           ${x.type==='P' && !lifecycle.blocksPayment ? `<button class="btn" data-goto="/pagos/nuevo?replacement_id=${encodeURIComponent(x.id)}" data-key="replace-${escAttr(x.id)}">${lineIcon('edit')}Corregir REP</button>`:''}
           ${invoiceStatusControl(x)}
@@ -724,8 +721,10 @@ async function load(reuse=false){
                   data-cliente="${(x.customer_name||'').replace(/"/g,'&quot;')}"
                   data-uuid="${x.uuid||''}"
                   data-key="cancel-${x.id}">${lineIcon('ban')}Cancelar</button>`}
-        </td>`;
-      tbody.appendChild(tr);
+
+        </div></td>`;
+      tr.querySelector('.issued-toggle').onclick=ev=>{extra.hidden=!extra.hidden;ev.currentTarget.setAttribute('aria-expanded',String(!extra.hidden));};
+      tbody.append(tr,extra);
     }
 
     // Navegar a REP
@@ -771,7 +770,7 @@ async function load(reuse=false){
     if(version!==issuedLoadVersion)return;
     issuedRequest=null;
     pendingList.innerHTML='<div class="empty-state">No se pudieron consultar los complementos pendientes.</div>';
-    tbody.innerHTML = `<tr><td colspan="10">${escAttr(e.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5">${escAttr(e.message)}</td></tr>`;
   }
 }
 
