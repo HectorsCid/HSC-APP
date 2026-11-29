@@ -1600,6 +1600,28 @@ def api_facturama_subscription():
 # ----------------------------------------------------------------------
 # Timbrado (flujo principal)
 # ----------------------------------------------------------------------
+@facturacion_bp.get("/facturar/estado")
+def consultar_estado_timbrado():
+    """Consulta local de un intento: nunca llama a la API de emisión."""
+    key = request.args.get("intento", "")
+    if not key or len(key) > 250:
+        return jsonify(ok=False, error="Intento no válido."), 400
+    state, uuid = "unknown", None
+    if not _STAMP_LOCK.acquire(blocking=False):
+        state = "busy"
+    else:
+        try:
+            entry = _load_stamp_registry().get(key) or {}
+            result = entry.get("result") if entry.get("state") == "completed" else entry
+            if isinstance(result, dict) and result.get("ok") and _valid_cfdi_uuid(result.get("uuid")):
+                state, uuid = "completed", result["uuid"]
+            elif entry.get("state") in ("processing","uncertain"):
+                state = entry["state"]
+        finally:
+            _STAMP_LOCK.release()
+    return jsonify(ok=True, state=state, uuid=uuid), 200, {"Cache-Control":"no-store"}
+
+
 @facturacion_bp.post("/facturar")
 def facturar():
     try:
@@ -1642,7 +1664,7 @@ def facturar():
                 return jsonify({
                     "ok": False,
                     "provider": "facturama",
-                    "stage": "connection",
+                    "stage": "issuer_profile",
                     "error": "No se pudo consultar el perfil fiscal de Facturama",
                     "detail": str(exc),
                 }), 502
@@ -1732,14 +1754,19 @@ def facturar():
                 try:
                     invoice = _fm_request("POST", "/3/cfdis", json_body=cfdi, timeout=75)
                 except requests.HTTPError as exc:
-                    registry.pop(request_id, None)
-                    _persist_stamp_registry(require_drive=False)
                     status_code = getattr(exc.response, "status_code", 400) or 400
+                    uncertain = status_code >= 500 or status_code in (408,409)
+                    if uncertain:
+                        registry[request_id]["state"] = "uncertain"
+                    else:
+                        registry.pop(request_id, None)
+                    _persist_stamp_registry(require_drive=False)
                     return jsonify({
                         "ok": False,
                         "provider": "facturama",
                         "environment": "sandbox" if cfg["sandbox"] else "production",
                         "stage": "stamp",
+                        "uncertain": uncertain,
                         "error": _http_error_detail(exc),
                     }), 400 if status_code < 500 else 502
                 except requests.RequestException as exc:
@@ -1766,23 +1793,29 @@ def facturar():
                     complement = _pick(invoice, "Complement") or {}
                     tax_stamp = _pick(complement, "TaxStamp") or {}
                     uuid = _pick(tax_stamp, "Uuid")
+                if not _valid_cfdi_uuid(uuid) and str(_pick(invoice,"Status") or "").lower()=="invalid":
+                    registry.pop(request_id,None)
+                    _persist_stamp_registry(require_drive=False)
+                    return jsonify(ok=False,stage="stamp_rejected",error="Facturama marcó la factura como inválida. Revisa los datos antes de reintentar."),502
                 if not inv_id:
-                    registry.pop(request_id, None)
+                    registry[request_id]["state"] = "uncertain"
                     _persist_stamp_registry(require_drive=False)
                     return jsonify({
                         "ok": False,
                         "provider": "facturama",
                         "stage": "response",
+                        "uncertain": True,
                         "error": "Facturama respondió sin identificador de CFDI",
                     }), 502
                 if not _valid_cfdi_uuid(uuid):
-                    registry.pop(request_id, None)
+                    registry[request_id]["state"] = "uncertain"
                     _persist_stamp_registry(require_drive=False)
                     return jsonify({
                         "ok": False,
                         "provider": "facturama",
                         "environment": "sandbox" if cfg["sandbox"] else "production",
                         "stage": "stamp_confirmation",
+                        "uncertain": True,
                         "error": "Facturama no confirmó el timbrado con un folio fiscal (UUID). La factura no se agregará al panel.",
                     }), 502
                 result = {

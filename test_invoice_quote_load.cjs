@@ -6,7 +6,7 @@ const preload=slice('(async function prefillFromQuote()', '// -------- Timbrar')
 async function run(mode){
   const els={},get=id=>els[id]??={hidden:true,options:[]};
   let requests=0,reloads=0,timeout;
-  const ctx={pageQuoteId:mode==='manual'?'':'123',quoteReady:mode==='manual',AbortController,
+  const ctx={needsStampCheck:false,pageQuoteId:mode==='manual'?'':'123',quoteReady:mode==='manual',AbortController,
     document:{getElementById:get},location:{reload(){reloads++}},window:{},estado:{},
     setTimeout(fn,ms){if(ms===30000)timeout=fn;},clearTimeout(){},msg(){},calc(){},render(){},updateFiscalStatus(){},
     loadFiscalCatalogs:async()=>{if(mode==='timeout')timeout();},

@@ -110,6 +110,7 @@
 <style>
 .invoice-data-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 16px;align-items:end}.invoice-data-grid .invoice-client-row{grid-template-columns:minmax(0,1fr) 38px 38px;gap:6px;align-items:end}.invoice-data-grid .icon-btn{width:38px;height:38px;min-height:38px}.invoice-data-grid #paymentFields,.invoice-data-grid #invoiceReferences{display:contents}.invoice-data-grid .payment-tools{grid-column:1/-1;order:3;margin:0}.invoice-data-grid label{margin-top:0}.invoice-data-grid input,.invoice-data-grid select{height:38px;padding:7px 9px;text-overflow:ellipsis}.invoice-data-grid .invoice-references{border:0;padding:0;margin:0}#fiscalDetails .details-body{grid-template-columns:repeat(3,minmax(0,1fr))}.service-picker{grid-template-columns:minmax(240px,420px) auto;justify-content:start;padding:10px}.invoice-data-grid>div{min-width:0}@media(max-width:950px){.invoice-data-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.invoice-data-grid{grid-template-columns:1fr}.invoice-data-grid input,.invoice-data-grid select{height:44px}.invoice-data-grid .payment-tools{grid-column:auto}#fiscalDetails .details-body{grid-template-columns:1fr}.service-picker{grid-template-columns:minmax(0,1fr) auto}}
 </style>
+<style>#stampRecovery[hidden],#stampRecovery [hidden]{display:none}</style>
   {% include "_pwa_head.html" %}
 <link rel="stylesheet" href="/static/scheduled_email.css?v=2">
 <script src="/static/scheduled_email.js?v=5"></script>
@@ -304,6 +305,7 @@
       <p id="stampConfirmText">Revisa estos datos antes de continuar.</p>
       <div class="modal-summary" id="stampConfirmSummary"></div>
       <div class="stamp-state" id="stampState" hidden></div>
+      <div class="actions" id="stampRecovery" hidden><button type="button" class="btn btn-primary" id="checkStamp">Consultar estado</button><a class="btn" href="/facturacion">Ver emitidas</a></div>
       <div class="actions"><button class="btn" id="stampConfirmCancel" type="button">Regresar y revisar</button><button class="btn btn-primary" id="stampConfirmGo" type="button"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg>Confirmar timbrado</button></div>
     </div>
   </div>
@@ -1064,6 +1066,34 @@
     const stampConfirmCancel = document.getElementById('stampConfirmCancel');
     const stampConfirmGo = document.getElementById('stampConfirmGo');
     let stampedEmailContext = null;
+    const pendingKey='hsc-stamp-check:'+stampRequestId;
+    let needsStampCheck=sessionStorage.getItem(pendingKey)==='1';
+    function showUnconfirmed(){
+      needsStampCheck=true;
+      document.getElementById('stampConfirmTitle').textContent='Aún no confirmamos si se timbró';
+      document.getElementById('stampConfirmText').textContent='Consulta este intento antes de crear otra factura. Consultar no vuelve a timbrar.';
+      stampConfirmSummary.hidden=true;stampConfirmGo.hidden=true;stampConfirmCancel.hidden=true;
+      document.getElementById('stampRecovery').hidden=false;
+      const b=document.getElementById('btnTimbrar');b.disabled=false;b.textContent='Consultar timbrado';
+      setStampState('pending','Verifica el estado de este intento.');
+      stampConfirmModal.classList.add('show');
+    }
+    document.getElementById('checkStamp').onclick=async function(){
+      this.disabled=true;
+      try{
+        const res=await fetch('/api/facturar/estado?intento='+encodeURIComponent(stampRequestId),{cache:'no-store'});
+        const d=await res.json();
+        if(!res.ok||!d.ok)throw Error();
+        if(d.state==='completed'){
+          document.getElementById('stampConfirmTitle').textContent='Factura timbrada';
+          document.getElementById('stampConfirmText').textContent='No la vuelvas a emitir. Puedes consultarla en Emitidas.';
+          setStampState('ok','Folio fiscal: '+d.uuid);
+          this.hidden=true;
+        }else setStampState('pending',({busy:'El servidor está ocupado. Consulta otra vez en un momento.',processing:'El intento sigue registrado en proceso.',uncertain:'El resultado sigue sin confirmar. Revisa Emitidas y Facturama antes de iniciar otra factura.'})[d.state]||'No se encontró confirmación del intento. Esto no significa que haya fallado. Revisa Emitidas y Facturama.');
+      }catch{setStampState('error','No se pudo consultar. Puedes volver a consultar sin emitir otra factura.');}
+      finally{this.disabled=false;}
+    };
+    if(needsStampCheck)showUnconfirmed();
 
     function escapeHtml(value){
       return String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -1091,6 +1121,7 @@
       stampConfirmModal.classList.add('show');
     }
     async function openStampConfirmation(){
+      if(needsStampCheck){showUnconfirmed();return;}
       if(!quoteReady)return;
       lastValidationError = '';
       if(!valReceptor() || !valConceptos()){
@@ -1135,6 +1166,7 @@
     }
 
     async function performStamp(){
+      if(needsStampCheck)return;
       if(!quoteReady)return;
       if(!valReceptor() || !valConceptos()) return;
 
@@ -1197,14 +1229,18 @@
 
       try{
         setStampState('pending', 'Enviando la factura a Facturama para timbrado…');
-        const r = await fetch('/api/facturar', {
+        sessionStorage.setItem(pendingKey,'1');
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),120000);
+        let r,raw;
+        try{r = await fetch('/api/facturar', {
           method:'POST',
+          signal:controller.signal,
           headers:{ 'Content-Type':'application/json','Accept':'application/json' },
           body: JSON.stringify(payload)
-        });
+        });raw=await r.text();}finally{clearTimeout(timeout);}
 
         let data;
-        const raw = await r.text();
         try { data = JSON.parse(raw); } catch { data = { ok:false, error:{ message: raw.slice(0,400) } }; }
 
         lastResult = data;
@@ -1225,6 +1261,7 @@
           loadApiFolioBalance();
           const driveState = data.drive_backup?.ok ? 'ok' : 'fail';
           sessionStorage.removeItem(stampStorageKey);
+          sessionStorage.removeItem(pendingKey);
           stampedEmailContext = {
             id: data.invoice_id,
             email: (document.getElementById('email').value || '').trim(),
@@ -1245,6 +1282,9 @@
           stampConfirmModal.classList.remove('show');
           stampSuccessModal.classList.add('show');
         } else {
+          const rejected=!data.uncertain && (['validation','configuration','confirmation','receiver_validation','issuer_profile','duplicate_lock','stamp_rejected'].includes(data.stage) || (data.stage==='stamp'&&r.status===400));
+          if(!rejected){showUnconfirmed();return;}
+          sessionStorage.removeItem(pendingKey);
           const fieldMessage = showServerFieldErrors(data);
           const errorMessage = fieldMessage || readableError(data);
           msg(false, errorMessage);
@@ -1253,10 +1293,7 @@
           stampButton.innerHTML = '<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg>Revisar factura';
         }
       }catch(e){
-        msg(false, e.message);
-        showStampError(`No hubo respuesta del servidor: ${e.message}`);
-        stampButton.disabled = false;
-        stampButton.innerHTML = '<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg>Revisar factura';
+        showUnconfirmed();
       }
     }
 

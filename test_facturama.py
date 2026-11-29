@@ -233,6 +233,8 @@ class FacturamaIntegrationTests(unittest.TestCase):
         ):
             first = self.client.post("/api/facturar", json=self.payload("same-request"))
             second = self.client.post("/api/facturar", json=self.payload("same-request"))
+            status = self.client.get("/api/facturar/estado?intento=same-request")
+            self.assertEqual(status.get_json(),dict(ok=True,state="completed",uuid=self.VALID_UUID))
         self.assertEqual(first.status_code, 200)
         self.assertEqual(second.status_code, 200)
         self.assertEqual(request_mock.call_count, 1)
@@ -267,6 +269,9 @@ class FacturamaIntegrationTests(unittest.TestCase):
             patch.object(billing, "_fm_request", side_effect=billing.requests.Timeout("sin respuesta")) as request_mock,
         ):
             first = self.client.post("/api/facturar", json=self.payload("uncertain-request"))
+            for _ in range(2):
+                self.assertEqual(self.client.get("/api/facturar/estado?intento=uncertain-request").get_json()["state"],"uncertain")
+            self.assertEqual(self.client.get("/api/facturar/estado?intento=no-existe").get_json()["state"],"unknown")
             second = self.client.post("/api/facturar", json=self.payload("uncertain-request"))
         self.assertEqual(first.status_code, 502)
         self.assertTrue(first.get_json()["uncertain"])
@@ -352,6 +357,16 @@ class FacturamaIntegrationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 502)
         self.assertFalse(response.get_json()["ok"])
         self.assertNotIn("invalid-request", billing._STAMP_RESULTS)
+
+    def test_incomplete_response_without_explicit_rejection_preserves_lock(self):
+        with (
+            patch.object(billing, "_facturama_issuer_locations", return_value=("42501","42501")),
+            patch.object(billing, "_fm_request",return_value={"Id":"attempt"}) as provider,
+        ):
+            for _ in range(2):
+                self.assertTrue(self.client.post("/api/facturar",json=self.payload("partial")).get_json()["uncertain"])
+                self.assertEqual(self.client.get("/api/facturar/estado?intento=partial").get_json()["state"],"uncertain")
+            self.assertEqual(provider.call_count,1)
 
     def test_invoice_list_hides_failed_attempts_and_reads_flat_receiver(self):
         valid_uuid = self.VALID_UUID

@@ -7,7 +7,7 @@ assert.match(html,/stampConfirmGo\.onclick = performStamp/);
 async function review(pageQuoteId='',pageQuoteFolio='',pageQuoteBranch=''){
   const fields={razon:{value:'Cliente prueba'},rfc:{value:'XAXX010101000'},metodo:{value:'PPD'},forma:{selectedOptions:[{textContent:'Por definir'}]},aliasFactura:{value:'Reparación'},totalCell:{textContent:'$116.00'},stampConfirmTitle:{},stampConfirmText:{}};
   let shown=false,focus=false;
-  const ctx={quoteReady:true,pageQuoteId,pageQuoteFolio,pageQuoteBranch,document:{getElementById:id=>fields[id],body:{dataset:{billingEnvironment:'sandbox'}}},
+  const ctx={needsStampCheck:false,quoteReady:true,pageQuoteId,pageQuoteFolio,pageQuoteBranch,document:{getElementById:id=>fields[id],body:{dataset:{billingEnvironment:'sandbox'}}},
     valReceptor:()=>true,valConceptos:()=>true,escapeHtml:s=>s,stampConfirmGo:{},stampConfirmCancel:{focus:()=>{focus=true}},
     stampConfirmSummary:{},stampState:{},stampConfirmModal:{classList:{add:()=>{shown=true}}},setTimeout:fn=>fn()};
   await vm.runInNewContext(code+';openStampConfirmation()',ctx);
