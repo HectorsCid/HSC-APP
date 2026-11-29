@@ -4,116 +4,53 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>HSC — Inicio</title>
-  <style>
-    :root { --bg:#0f172a; --muted:#94a3b8; --text:#e5e7eb; --accent:#22c55e; }
-    * { box-sizing: border-box; }
-    body{
-      margin:0; font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
-      background: radial-gradient(1200px 800px at 20% -10%, #1f2937 0%, #0b1020 50%, #070b16 100%), var(--bg);
-      color:var(--text);
-      min-height:100vh;
-      display:flex;
-      align-items:flex-start;         /* ⬅️ sube todo */
-      justify-content:center;
-      padding:28px 24px 24px;         /* ⬅️ pequeño margen superior */
-    }
-    .wrap{ width:100%; max-width:980px; position:relative; }
-
-    header{ text-align:center; margin-bottom:14px; } /* ⬅️ menos espacio debajo del logo */
-    header img{ height:300px; display:block; margin:0 auto 8px; } /* logo más grande (tu 300) */
-    header h1.home-title{
-      display:inline-block;
-      width:auto;
-      margin:10px auto 18px!important;
-      padding:10px 22px 11px!important;
-      border:1px solid rgba(93,124,166,.34)!important;
-      border-radius:10px;
-      background:rgba(5,13,29,.2)!important;
-      color:#edf4ff!important;
-      font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif!important;
-      font-size:clamp(1.85rem,4vw,2.5rem);
-      font-weight:650!important;
-      font-variant-caps:normal!important;
-      letter-spacing:-.018em!important;
-      box-shadow:inset 0 2px 6px rgba(0,0,0,.34),inset 0 -1px 0 rgba(255,255,255,.04),0 1px 0 rgba(255,255,255,.025);
-    }
-    header h1.home-title::after{display:none!important}
-    header h1 span{color:inherit}
-    .eyebrow{font-size:.72rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#8da8cb}
-    header p{ margin:0; color:var(--muted); }
-
-    .grid{
-      display:grid; gap:18px;         /* ⬅️ un pelín más compacto */
-      grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
-      margin-top:6px;                 /* ⬅️ acerca las cards al header */
-    }
-    .card{
-      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
-      border:1px solid rgba(255,255,255,.08);
-      border-radius:18px; padding:20px;
-      box-shadow:0 10px 30px rgba(0,0,0,.25);
-      transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease;
-    }
-    .card:hover{ transform:translateY(-2px); border-color: rgba(34,197,94,.5); box-shadow:0 14px 36px rgba(0,0,0,.35); }
-    .card h2{ margin:0 0 6px; font-size:1.25rem; }
-    .card p{ margin:0 0 16px; color:var(--muted); }
-
-    .actions{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-    .btn{
-      display:inline-block; padding:10px 14px; border-radius:12px; text-decoration:none; font-weight:600;
-      border:1px solid rgba(255,255,255,.14);
-      background: rgba(255,255,255,.04); color:var(--text);
-      transition: background .15s ease, border-color .15s ease;
-    }
-    .btn:hover{ background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.22); }
-    .btn.primary{ border-color: rgba(34,197,94,.6); }
-    .btn.sm{ padding:7px 10px; font-size:.9rem; border-radius:10px; }
-
-    .footer{ text-align:center; margin-top:18px; color:var(--muted); font-size:.95rem; }
-    .logout{position:fixed;left:14px;top:14px;z-index:20}
-
-    /* ==== Semáforo fijo arriba-derecha ==== */
-    .status-box{
-      position:fixed; top:12px; right:12px; z-index:9999;
-      width:230px;
-      background:rgba(255,255,255,.05);
-      border:1px solid rgba(255,255,255,.12);
-      border-radius:14px; padding:12px 14px;
-      backdrop-filter: blur(4px);
-      box-shadow:0 10px 26px rgba(0,0,0,.28);
-    }
-    .status-box h3{ margin:0 0 8px; font-size:.95rem; opacity:.9; }
-    .st-list{ list-style:none; padding:0; margin:0 0 10px; }
-    .st-list li{ display:flex; justify-content:space-between; gap:10px; padding:2px 0; font-size:.92rem; }
-    .pill{
-      font-size:.78rem; padding:2px 8px; border-radius:999px; border:1px solid rgba(255,255,255,.18);
-      background:rgba(255,255,255,.06); color:#d1d5db; white-space:nowrap;
-    }
-    .pill.ok   { color:#a7f3d0; border-color:rgba(34,197,94,.35); background:rgba(34,197,94,.12); }
-    .pill.err  { color:#fecaca; border-color:rgba(248,113,113,.4); background:rgba(248,113,113,.12); }
-    .pill.warn { color:#fde68a; border-color:rgba(251,191,36,.4); background:rgba(251,191,36,.12); }
-    .st-actions{ display:flex; gap:7px; justify-content:flex-end; flex-wrap:wrap; }
-    .st-foot{ margin-top:8px; font-size:.8rem; color:var(--muted); text-align:right; }
-    @media(max-width:700px){
-      body{display:block;padding:14px 12px 24px}
-      .wrap{margin:0 auto}
-      .logout{position:static;display:inline-flex;margin-bottom:12px}
-      .status-box{position:static;width:100%;margin-bottom:14px}
-      header img{width:min(240px,78vw);height:auto}
-      .grid{grid-template-columns:1fr;gap:12px}
-      .card{padding:16px}
-    }
-  </style>
   <link rel="stylesheet" href="{{ url_for('static', filename='hsc_theme.css') }}">
   <script src="{{ url_for('static', filename='hsc_theme.js') }}"></script>
   {% include "_pwa_head.html" %}
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font:1rem/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+    .wrap{width:min(100% - 32px,740px);margin:auto;padding:16px 0 40px}
+    .logout,.tools a{color:inherit}
+    .logout{display:inline-block;font-size:.86rem;padding:8px 0}
+    body .hsc-global-theme{position:absolute;top:12px;right:max(16px,calc((100vw - 740px)/2));bottom:auto;box-shadow:none}
+    .hsc-global-theme .hsc-global-theme-track{display:none}
+    .hsc-global-theme::before{content:"☾";font-size:1.25rem}
+    html[data-theme="dark"] .hsc-global-theme::before{content:"☀"}
+    header{text-align:center;margin:6px auto 18px}
+    .logo-frame{margin:auto;width:min(340px,90%);aspect-ratio:1024/460;position:relative;overflow:hidden}
+    .logo-frame img{width:100%;position:absolute;top:-55%;left:1.4%}
+    html[data-theme="dark"] .logo-frame img{filter:brightness(0) invert(.94)}
+    body header h1#panelTitle{font:650 clamp(1.25rem,4vw,1.7rem)/1.2 system-ui!important;letter-spacing:-.025em!important;color:inherit!important;
+      background:none!important;border:0!important;padding:0!important;margin:8px auto 0!important;box-shadow:none!important}
+    .modules{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .module{min-width:0;display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:12px;text-decoration:none;color:inherit;
+      border:1px solid var(--hsc-theme-line);background:var(--hsc-theme-card);border-radius:15px;padding:15px}
+    .module:hover,.module:focus-visible{border-color:#568ab8;background:var(--hsc-theme-soft)}
+    .module svg{width:38px;height:38px;padding:8px;border-radius:10px;background:var(--hsc-theme-soft);color:#35659b;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+    html[data-theme="dark"] .module svg{color:#a6caed}
+    .module strong,.module small{display:block}.module strong{font-size:1.06rem;font-weight:650}.module small,.arrow{color:var(--hsc-theme-muted)}
+    .tools{margin-top:24px;color:var(--hsc-theme-muted);font-size:.88rem}.tools summary{cursor:pointer;width:fit-content}
+    .st-list{padding:0;list-style:none}.st-list li{display:flex;gap:12px}.st-actions{display:flex;flex-wrap:wrap;gap:8px}.st-foot{margin-top:8px}
+    .tools button,.tools .btn{font:inherit;color:inherit;background:var(--hsc-theme-card);border:1px solid var(--hsc-theme-line);border-radius:8px;padding:6px 10px}
+    @media(max-width:620px){.modules{grid-template-columns:1fr}}
+  </style>
 </head>
 <body>
-  <a class="btn sm logout" href="/cerrar-sesion">Cerrar sesión</a>
-  <div class="wrap">
-    <!-- Semáforo (arriba-derecha) -->
-    <aside class="status-box">
-      <h3>Estado sistema</h3>
+  <main class="wrap">
+    <a class="logout" href="/cerrar-sesion">Cerrar sesión</a>
+    <header><div class="logo-frame"><img src="{{ url_for('static', filename='img/logo2.png') }}" alt="HSC Mantenimiento Industrial"></div><h1 id="panelTitle">Panel HSC</h1></header>
+    <nav class="modules" aria-label="Aplicaciones HSC">
+      {% for title,desc,href,path in [
+        ('Operaciones','Agenda, clientes y equipos',url_for('app_operativa_demo'),'M3 7h18v14H3z M8 7V4h8v3 M3 12h18'),
+        ('Cotizaciones','Prepara y envía propuestas','/cotizaciones','M5 3h10l4 4v14H5z M14 3v5h5 M8 13h8 M8 17h6'),
+        ('Facturación','Facturas, complementos y pólizas','/facturacion','M5 3l2 1 2-1 3 1 3-1 2 1 2-1v18l-2-1-2 1-3-1-3 1-2-1-2 1z M8 9h8 M8 14h6'),
+        ('Reportes','Genera el PDF de un servicio','/reportes','M5 3h14v18H5z M8 16v-3 M12 16V8 M16 16v-5')
+      ] %}
+      <a class="module" href="{{ href }}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ path }}"/></svg><span><strong>{{ title }}</strong><small>{{ desc }}</small></span><span class="arrow" aria-hidden="true">›</span></a>
+      {% endfor %}
+    </nav>
+    <details class="tools"><summary>Herramientas del panel</summary>
       <ul class="st-list">
         <li><span>Usuario Google</span>   <span id="st-user"   class="pill warn">…</span></li>
         <li><span>Service Account</span>  <span id="st-sa"     class="pill warn">…</span></li>
@@ -131,52 +68,9 @@
       <div class="st-foot">
         <span id="lastCheck">—</span>
       </div>
-    </aside>
-
-    {% if session.get('hsc_authenticated') and session.get('hsc_role', 'admin') == 'admin' %}<p><a class="btn sm" href="/diagnostico">⚙ Diagnóstico de HSC y correo</a></p>{% endif %}
-    <header data-title-centered>
-      <img src="{{ url_for('static', filename='img/logo2.png') }}" alt="HSC" onerror="this.style.display='none'">
-      <div class="eyebrow">Centro de operaciones</div>
-      <h1 class="home-title">Panel HSC</h1>
-      <p>Todo tu trabajo, en un solo lugar</p>
-    </header>
-
-    <section class="grid">
-      <!-- Cotizaciones -->
-      <article class="card">
-        <h2>Cotizaciones</h2>
-        <p>Crear y enviar PDFs con tu formato moderno.</p>
-        <div class="actions">
-          <a class="btn primary" href="cotizaciones">Abrir cotizador</a>
-        </div>
-      </article>
-
-      <!-- Reportes -->
-      <article class="card">
-        <h2>Reportes</h2>
-        <p>Generar reportes desde Google Sheets por <em>ID_Reporte</em>, con fotos 3×2.</p>
-        <div class="actions">
-    
-          <a class="btn primary" href="/reportes">Crear reporte</a>
-          <a class="btn" href="{{ url_for('app_operativa_demo') }}">HSC Operaciones</a>
-        </div>
-      </article>
-
-      <!-- Facturación -->
-<article class="card">
-  <h2>Facturación</h2>
-  <p>Timbrar facturas, ver PDF/XML y cancelar.</p>
-  <div class="actions">
-    <a class="btn primary" href="/facturacion">Abrir facturación</a>
-  </div>
-</article>
-
-
-    </section>
-
-    <div class="footer">www.hscrefrigeracion.com — <code>Servicios Industriales</code></div>
-  </div>
-
+      {% if session.get('hsc_authenticated') and session.get('hsc_role','admin') == 'admin' %}<p><a href="/diagnostico">Diagnóstico de HSC y correo</a></p>{% endif %}
+    </details>
+  </main>
   <script>
     const $ = (id) => document.getElementById(id);
     function setPill(el, state, text){
@@ -249,7 +143,7 @@
 
     // Auto-check al cargar
     document.addEventListener('DOMContentLoaded', runHealth);
-    $('btnTest').addEventListener('click', runHealth);
+    $('btnTest').addEventListener('click', () => runHealth());
   </script>
 </body>
 </html>

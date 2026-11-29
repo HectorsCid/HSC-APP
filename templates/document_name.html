@@ -8,16 +8,19 @@
   </form>
 </dialog>
 <script>
-window.askDocumentName = (title, previous='') => new Promise(resolve=>{
+window.askDocumentName = (title, previous='', options={}) => new Promise(resolve=>{
   const d=document.getElementById('documentNameDialog'), input=document.getElementById('documentNameValue');
   if(d.open){resolve(null);return;}
   d.querySelector('label').textContent=title;
+  input.placeholder=options.placeholder || 'Ej. Cambio de compresor';
+  d.querySelector('[value="named"]').textContent=options.accept || 'Usar nombre';
+  d.querySelector('[value="unnamed"]').textContent=options.skip || 'Continuar sin nombre';
   input.value=previous.slice(0,100); input.setCustomValidity('');
   input.oninput=()=>input.setCustomValidity('');
   d.querySelector('form').onsubmit=e=>{
     e.stopPropagation();
     if(e.submitter?.value==='named' && !input.value.trim()){
-      e.preventDefault();input.setCustomValidity('Escribe un nombre o elige continuar sin nombre.');input.reportValidity();input.setCustomValidity('');
+      e.preventDefault();input.setCustomValidity(options.error || 'Escribe un nombre o elige continuar sin nombre.');input.reportValidity();input.setCustomValidity('');
     }
   };
   d.returnValue='cancel';

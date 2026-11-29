@@ -1140,6 +1140,13 @@
         nameField.value=choice;
       }
       const invoiceAlias = nameField.value.trim();
+      const orderField=document.getElementById('ordenCompra');
+      const order=await askDocumentName('Orden de compra de esta factura',orderField.value.trim(),{
+        placeholder:'Ej. OC-45872',accept:'Usar esta OC',skip:'Continuar sin OC',
+        error:'Escribe el número de orden o elige continuar sin OC.'
+      });
+      if(order===null)return;
+      orderField.value=order;
       const production = document.body.dataset.billingEnvironment === 'production';
       document.getElementById('stampConfirmTitle').textContent = production ? 'Confirmar timbrado real' : 'Confirmar timbrado de prueba';
       document.getElementById('stampConfirmText').textContent = production
@@ -1158,6 +1165,7 @@
         <div>RFC<strong>${escapeHtml(rfc)}</strong></div>
         ${pageQuoteId && pageQuoteFolio ? `<div>Folio de cotización de origen<strong>${escapeHtml(pageQuoteFolio)}</strong></div>` : ''}
         ${pageQuoteId && pageQuoteBranch ? `<div>Sucursal, lote o proyecto<strong>${escapeHtml(pageQuoteBranch)}</strong></div>` : ''}
+        <div>Orden de compra<strong>${escapeHtml(order || 'Sin OC')}</strong></div>
         <div>Total<strong>${escapeHtml(document.getElementById('totalCell').textContent.trim())}</strong></div>
         <div>Pago<strong>${escapeHtml(method)} · ${escapeHtml(payment)}</strong></div>
         ${invoiceAlias ? `<div>Nombre de la factura<strong>${escapeHtml(invoiceAlias)}</strong></div>` : ''}`;
