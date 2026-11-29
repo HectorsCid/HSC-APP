@@ -47,15 +47,22 @@
       const section=$('#clientWorklistSection');if(section)section.hidden=!lists.length;
       const drawer=$('#clientListsDrawer');if(drawer){drawer.hidden=!lists.length;if(drawer.dataset.listClient!==state.selectedClient){drawer.open=false;drawer.dataset.listClient=state.selectedClient}}
       const primary=$('#clientToday');
-      let activeListId='';const activeHost=$('#clientActiveRoute');if(activeHost){activeHost.replaceChildren();activeHost.hidden=true}
       if(primary){
         const mine=lists.filter(l=>l.status==='active'&&l.target_date===today()&&(l.assigned_user_id===api.account.id||(l.shared_user_ids||[]).includes(api.account.id)));
         const next=mine.find(l=>l.id===selected)||mine[0],items=next?progress(next,state.reports):[];
-        activeListId=next?.id||'';
-        $('#clientTodayTitle').textContent=next?'Continuar mi lista':'Crear lista de hoy';
-        const subtitle=$('#clientTodayProgress');subtitle.hidden=!next;subtitle.textContent=next?`${items.filter(i=>i.done).length} de ${items.length} atendidos`:'';
-        const upcoming=items.find(i=>!i.done);if(upcoming)subtitle.textContent+=' · Siguiente: '+equipmentName(upcoming.equipment_id);
-        primary.onclick=()=>next?choose(next.id):edit(null,true);
+        const upcoming=items.find(i=>!i.done),listButton=$('#journeyList');
+        $('#journeyStatus').textContent=next?(upcoming?'En curso':items.length?'Completada':''):'';
+        $('#journeyHint').textContent=upcoming?'Siguiente equipo':!next?'Sin lista para hoy':items.length?'Todos los equipos atendidos':'Lista sin equipos';
+        const name=$('#journeyEquipment');name.textContent=upcoming?equipmentName(upcoming.equipment_id):'';name.hidden=!upcoming;
+        const subtitle=$('#clientTodayProgress');subtitle.hidden=!items.length;subtitle.textContent=(upcoming?upcoming.equipment_id+' · ':'')+items.filter(i=>i.done).length+' de '+items.length+' atendidos en esta lista';
+        $('#clientTodayTitle').textContent=upcoming?'Abrir siguiente equipo':next?'Ver mi lista':'Crear lista de hoy';
+        listButton.hidden=!upcoming;listButton.onclick=()=>next&&choose(next.id);
+        primary.onclick=()=>{
+          if(!next)return edit(null,true);
+          if(!upcoming)return choose(next.id);
+          selected=next.id;try{localStorage.setItem(key,selected)}catch(_){}
+          api.openEquipment(next.client_id,upcoming.equipment_id,upcoming.round);render();
+        };
       }
       container.innerHTML=lists.map(list=>{
         const items=progress(list,state.reports),done=items.filter(i=>i.done).length;
@@ -73,10 +80,6 @@
         if(await save(next))render();
       });
       container.querySelectorAll('[data-client-work-action]').forEach(button=>{const [action,id]=button.dataset.clientWorkAction.split(':'),list=state.worklists.find(l=>l.id===id);if(action==='delete'&&list&&list.origin!=='client'&&!owns(list))button.hidden=true;});
-      if(activeHost&&activeListId){
-        const card=container.children[lists.findIndex(l=>l.id===activeListId)];
-        if(card){card.querySelector('header b').textContent='Mi recorrido de hoy';card.querySelector('[data-open-client-worklist]').hidden=true;activeHost.append(card);activeHost.hidden=false;if(section)section.hidden=!container.children.length}
-      }
     }
     const todayFrom=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     function render(){
