@@ -1142,7 +1142,7 @@ def _schedule_bootstrap_sync():
         raise
 
 
-_CLIENT_MUTATION_ENDPOINTS = {"nuevo_cliente", "editar_cliente", "borrar_cliente"}
+_CLIENT_MUTATION_ENDPOINTS = {"nuevo_cliente", "editar_cliente", "borrar_cliente", "asignar_contactos_lote"}
 _QUOTE_MUTATION_ENDPOINTS = {"generar_pdf", "eliminar_cotizacion"}
 _DRAFT_MUTATION_ENDPOINTS = {
     "guardar_borrador", "eliminar_borrador", "guardar_costos_internos", "generar_pdf"
@@ -2528,6 +2528,42 @@ def generar_pdf():
         archivo_url=archivo_url,
         carpeta_url=carpeta_url,
     )
+
+def _selector_contactos_lote(client, settings):
+    eligible = [p for p in _normalizar_contactos_cliente(client) if p['tipo'] in ('compras','ambos')]
+    names = [p['nombre'] for p in eligible]
+    options = [p for p in eligible if names.count(p['nombre']) == 1]
+    state = json.dumps([options, settings.get('contacts',[])], sort_keys=True)
+    return options, hashlib.sha256(state.encode()).hexdigest()
+
+
+@app.post('/clientes/lote/contactos')
+def asignar_contactos_lote():
+    name, branch = request.form.get('cliente',''), request.form.get('lote','')
+    with _CLIENTES_DATA_LOCK:
+        client = clientes_predefinidos.get(name)
+        if not isinstance(client,dict) or not branch or branch not in _catalogo_sucursales_cotizacion().get(name,[]):
+            abort(404)
+        lots = client.get('branch_settings') or {}
+        settings = lots.get(branch,{})
+        options, version = _selector_contactos_lote(client,settings)
+        if request.form.get('version') != version:
+            flash('Los contactos cambiaron. Revisa la selección actual antes de guardar.')
+        else:
+            allowed = {p['nombre'] for p in options}
+            chosen = set(request.form.getlist('contacto'))
+            if chosen - allowed:
+                abort(400)
+            previous = settings.get('contacts',[])
+            # No retirar asignaciones antiguas que el selector no puede representar.
+            updated = [p for p in previous if p not in allowed or p in chosen]
+            updated.extend(p['nombre'] for p in options if p['nombre'] in chosen and p['nombre'] not in updated)
+            if updated != previous:
+                clientes_predefinidos[name] = {**client,'branch_settings':{**lots,branch:{**settings,'contacts':updated}}}
+                guardar_clientes(clientes_predefinidos)
+            flash('Selección de contactos guardada.')
+    return redirect(url_for('ui_clientes',cliente=name,lote=branch))
+
 
 @app.route('/editar_cliente', methods=['GET', 'POST'])
 def editar_cliente():
@@ -6607,7 +6643,9 @@ def ui_clientes():
                 summaries[policy] = ' · '.join([oc,signature,delivery])
         except Exception:
             app.logger.warning('Resumen de reglas no disponible',exc_info=True)
+    options, version = _selector_contactos_lote(client,settings) if branch else ([], '')
     return render_template("clientes_inicio.html", directory=directory,branches=branches,summaries=summaries,
+                           contact_options=options,contact_version=version,
                            name=name,client=client,branch=branch,settings=settings,people=people,
                            history=history,documents=documents,warning=warning)
 

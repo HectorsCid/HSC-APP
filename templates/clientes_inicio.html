@@ -95,6 +95,12 @@
     .fiscal{margin-top:24px;padding:16px;background:var(--soft);border-radius:12px}.fiscal summary{cursor:pointer}
     .directory [hidden]{display:none}.directory .btn-primary:hover{background:var(--brand);filter:brightness(.94)}
     @media(max-width:700px){.directory{display:block}.directory:not(.has-client) .client-detail,.directory.has-client .client-index{display:none}#client-results{max-height:none}.detail-row{align-items:flex-start;flex-direction:column;gap:4px}.detail-row small{margin-left:0}}
+    #lot-contacts{width:min(420px,90vw);max-height:82dvh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:20px}
+    #lot-contacts::backdrop{background:rgba(10,18,32,.62)}
+    #lot-contacts h2{margin:0 0 6px}#lot-contacts form{display:grid;gap:12px}
+    #lot-contacts .person{display:flex;gap:12px;align-items:center;min-height:46px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+    #lot-contacts small{display:block;color:var(--muted)}#lot-contacts footer{display:flex;gap:8px;justify-content:flex-end}
+    #lot-contacts [hidden]{display:none}
   </style>
   {% include "_pwa_head.html" %}
 </head>
@@ -142,7 +148,17 @@
         {% else %}
         <form action="{{ url_for('cotizar_desde_ficha') }}" method="post"><input type="hidden" name="cliente" value="{{ name }}"><input type="hidden" name="sucursal" value="{{ branch }}"><button class="btn btn-primary">+ Nueva cotización</button></form>
         {% set lot_edit=url_for('editar_cliente',cliente=name,lote=branch)+'#sucursales' if branch else edit+'#contactList' %}
-        <div class="group-head"><h2>{{ 'Contactos para cotizar' if branch else 'Contactos' }}</h2><a href="{{ lot_edit }}">Asignar contacto</a></div>
+        <div class="group-head"><h2>{{ 'Contactos para cotizar' if branch else 'Contactos' }}</h2>{% if branch %}<button class="btn" type="button" id="pick-contacts" aria-haspopup="dialog">Asignar contacto</button>{% else %}<a href="{{ lot_edit }}">Asignar contacto</a>{% endif %}</div>
+        {% if branch %}<dialog id="lot-contacts" aria-labelledby="lot-contacts-title">
+          <form method="post" action="{{ url_for('asignar_contactos_lote') }}">
+            <header><h2 id="lot-contacts-title">Contactos para cotizar</h2><small>{{ name }} · {{ branch }}</small></header>
+            <input type="hidden" name="cliente" value="{{ name }}"><input type="hidden" name="lote" value="{{ branch }}"><input type="hidden" name="version" value="{{ contact_version }}">
+            {% if contact_options %}<input type="search" id="contact-query" aria-label="Buscar contacto por nombre o correo" placeholder="Buscar nombre o correo" autofocus autocomplete="off">
+            <div>{% for p in contact_options %}<label class="person"><input type="checkbox" name="contacto" value="{{ p.nombre }}" {% if p.nombre in settings.get('contacts',[]) %}checked{% endif %}><span>{{ p.nombre }}<small>{{ p.correo }}</small></span></label>{% endfor %}</div>
+            <small id="no-contacts" hidden>Sin coincidencias.</small>
+            {% else %}<p>No hay contactos disponibles para asignar. <a href="{{ edit }}#contactList">Revisar contactos del cliente</a></p>{% endif %}
+            <footer><button type="button" class="btn" id="close-contacts">Cerrar</button>{% if contact_options %}<button class="btn btn-primary" type="submit">Guardar</button>{% endif %}</footer>
+          </form></dialog>{% endif %}
         {% for p in people %}<div class="detail-row"><strong>{{ p.nombre }}</strong>{% if p.correo %}<small>{{ p.correo }}</small>{% endif %}</div>{% else %}<p class="muted">Sin contactos asignados.</p>{% endfor %}
         <div class="group-head"><h2>{{ 'Pólizas del lote' if branch else 'Pólizas' }}</h2>{% if branch %}<a href="{{ lot_edit }}">Administrar</a>{% endif %}</div>
         {% set billing_key=client.id_cliente or ('fiscal-'+client.rfc|upper if client.rfc else '') %}
@@ -180,6 +196,18 @@
 
 
     const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const picker=$('#lot-contacts');
+    if(picker){
+      const query=$('#contact-query'),rows=[...picker.querySelectorAll('.person')];
+      function filterContacts(){
+        const words=fold(query.value.trim()).split(/\s+/);
+        rows.forEach(row=>row.hidden=!words.every(w=>fold(row.textContent).includes(w)));
+        $('#no-contacts').hidden=rows.some(row=>!row.hidden);
+      }
+      if(query)query.oninput=filterContacts;
+      $('#pick-contacts').onclick=()=>{picker.querySelector('form').reset();if(query)filterContacts();picker.showModal();};
+      $('#close-contacts').onclick=()=>picker.close();
+    }
     $('#q').oninput=()=>{
       const words=fold($('#q').value.trim()).split(/\s+/);
       let visible=0;

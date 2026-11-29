@@ -85,6 +85,29 @@ class BranchRoutesTest(unittest.TestCase):
         self.assertEqual(r.status_code,302)
         self.assertEqual(cotizador.datos_cliente.get('sucursal'),'Lote 86')
 
+    def test_inline_contacts_only_save_target_and_reject_stale_selection(self):
+        from re import search
+        name='Visscher Caravelle'
+        self.catalog[name].update(contactos=[
+            {'nombre':'Sol','tipo':'compras'}, {'nombre':'Ana','tipo':'ambos'},
+            {'nombre':'Cobranza','tipo':'cuentas_pagar'}],branch_settings={
+                'Lote 86':{'contacts':['Sol'],'policies':[]},'Lote 83':{'contacts':['Ana'],'policies':['Contrato 83']}})
+        def form():
+            html=self.client.get('/clientes',query_string={'cliente':name,'lote':'Lote 86'}).get_data(as_text=True)
+            self.assertNotIn('value="Cobranza"',html)
+            return dict(cliente=name,lote='Lote 86',version=search(r'name="version" value="([^"]+)"',html)[1])
+        endpoint='/clientes/lote/contactos'
+        payload=form()
+        self.assertEqual(self.client.post(endpoint,data={**payload,'contacto':'Cobranza'}).status_code,400)
+        original=copy.deepcopy(self.catalog)
+        self.assertEqual(self.client.post(endpoint,data={**payload,'contacto':'Ana'}).status_code,302)
+        original[name]['branch_settings']['Lote 86']['contacts']=['Ana']
+        self.assertEqual(self.catalog,original)
+        self.client.post(endpoint,data=payload)
+        self.assertEqual(self.catalog,original)
+        self.client.post(endpoint,data=form())
+        self.assertEqual(self.catalog[name]['branch_settings']['Lote 86']['contacts'],[])
+
     def test_create_customer_stores_branches_without_duplicating_rfc(self):
         response = self.client.post('/nuevo_cliente', data={
             'nombre': 'Cliente nuevo', 'rfc': 'VCA010101XXX',
