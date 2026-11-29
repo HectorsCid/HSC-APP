@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Confirmar eliminación</title>
     <style>
         body {
@@ -32,15 +33,16 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='commerce_theme.css', v='1') }}">
   <script src="{{ url_for('static', filename='hsc_theme.js') }}"></script>
   {% include "_pwa_head.html" %}
+{% include "_quote_surfaces.html" %}
 </head>
 <body class="commerce-ui">
   {% include "_commerce_icons.html" %}
-    <h2>¿Seguro que deseas borrar al cliente <strong>{{ cliente }}</strong>?</h2>
+    <main class="quote-delete-panel"><h2>¿Borrar a {{ cliente }}?</h2>
 
     <form method="post">
         <input type="hidden" name="cliente" value="{{ cliente }}">
-        <button type="submit" class="boton-rojo">Sí, borrar</button>
-        <a href="/"><button type="button" class="boton-cancelar">Cancelar</button></a>
-    </form>
+        <a href="/" class="btn">Conservar cliente</a>
+        <button type="submit" class="btn boton-rojo">Borrar cliente</button>
+    </form></main>
 </body>
 </html>

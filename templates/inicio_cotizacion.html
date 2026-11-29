@@ -125,7 +125,8 @@
   <script defer src="{{ url_for('static', filename='hsc_inputs.js') }}"></script>
   {% include "_pwa_head.html" %}
 <link rel="stylesheet" href="/static/scheduled_email.css?v=2">
-<script src="/static/scheduled_email.js?v=4"></script>
+<script src="/static/scheduled_email.js?v=5"></script>
+{% include "_quote_surfaces.html" %}
 </head>
 <body class="commerce-ui">
   {% include "_commerce_icons.html" %}
@@ -152,7 +153,7 @@
       </div>
     </div>
 
-    <div id="msg" class="flash"></div>
+    <div id="msg" class="flash" role="status"></div>
 
     <div class="card">
       <div class="tabs" aria-label="Tipo de cotizaciones">
@@ -196,7 +197,7 @@
         <div><label for="quoteDocsCategory">Tipo de documento</label><select id="quoteDocsCategory" class="mail-input"><option value="orden_compra">Orden de compra</option><option value="cotizacion_firmada">Cotización firmada</option><option value="reporte_servicio">Reporte de servicio</option><option value="evidencia">Evidencia</option><option value="otro">Otro</option></select></div>
         <div><label for="quoteDocsFile">Archivo</label><input id="quoteDocsFile" class="mail-input" type="file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx,.csv" /></div>
         <div id="quoteDocsList" class="mail-history"></div>
-        <div id="quoteDocsError" class="mail-hint mail-error"></div>
+        <div id="quoteDocsError" class="mail-hint mail-error" role="status"></div>
       </div>
       <div class="mail-actions"><button id="quoteDocsCancel" class="btn" type="button">Cerrar</button><button id="quoteDocsSave" class="btn btn-accent" type="button">Guardar en Drive</button></div>
     </div>
@@ -235,7 +236,7 @@
           <div class="mail-hint">Hasta 8 archivos y 15 MB en total.</div>
         </div>
         <div id="quoteMailKeyWrap"><label for="quoteMailKey">Clave de envío (solo la primera vez)</label><input id="quoteMailKey" class="mail-input" type="password" autocomplete="off" /></div>
-        <div id="quoteMailError" class="mail-hint mail-error"></div>
+        <div id="quoteMailError" class="mail-hint mail-error" role="status"></div>
       </div>
       <div class="mail-actions">
         <button id="quoteMailCancel" class="btn" type="button">Cerrar</button>
@@ -421,7 +422,7 @@
             <div class="table-actions">
               ${it.borrador ? `
                 <a class="btn btn-accent" title="Continuar editando" href="/borradores/${encodeURIComponent(it.id)}/continuar">${lineIcon('edit')}Continuar</a>
-                <form class="inline" method="post" action="/borradores/${encodeURIComponent(it.id)}/eliminar" onsubmit="return confirm('¿Eliminar este borrador? Esta acción no se puede deshacer.');">
+                <form class="inline" method="post" action="/borradores/${encodeURIComponent(it.id)}/eliminar" onsubmit="return quoteGuard(event,'¿Eliminar este borrador? Esta acción no se puede deshacer.','Eliminar borrador');">
                   <button class="btn btn-danger" type="submit">${lineIcon('trash')}Eliminar</button>
                 </form>
               ` : `
@@ -430,10 +431,10 @@
                 <button class="btn quote-more" type="button" data-quote-more="${escapeHTML(String(it.id))}" aria-label="Más acciones" aria-expanded="false">···</button>
                 <div class="quote-menu" data-quote-menu="${escapeHTML(String(it.id))}">
                   ${it.email_delivery?.sent ? `<button type="button" class="btn" data-quote-share="${escapeHTML(it.id)}">Reenviar</button>` : ''}
-                  <a class="btn" href="/cotizaciones/${encodeURIComponent(it.id)}/editar" onclick="return confirm('¿Corregir esta cotización conservando el mismo folio? Al generar el PDF se reemplazará la versión anterior.');">${lineIcon('edit')}Corregir</a>
+                  <a class="btn" href="/cotizaciones/${encodeURIComponent(it.id)}/editar" onclick="return quoteGuard(event,'¿Corregir esta cotización conservando el mismo folio? Al generar el PDF se reemplazará la versión anterior.','Corregir cotización');">${lineIcon('edit')}Corregir</a>
                   <a class="btn" href="/cotizaciones/${encodeURIComponent(it.id)}/duplicar">${lineIcon('copy')}Duplicar</a>
                   <button class="btn" type="button" data-quote-docs="${escapeHTML(String(it.id))}" title="Documentos para la factura">${lineIcon('folder')}Archivos</button>
-                  <form class="inline" method="post" action="/cotizaciones/${encodeURIComponent(it.id)}/eliminar" onsubmit="return confirm('¿Quitar esta cotización del listado? El PDF permanecerá en Google Drive.');">
+                  <form class="inline" method="post" action="/cotizaciones/${encodeURIComponent(it.id)}/eliminar" onsubmit="return quoteGuard(event,'¿Quitar esta cotización del listado? El PDF permanecerá en Google Drive.','Quitar del listado');">
                     <button class="btn btn-danger-subtle" type="submit">${lineIcon('trash')}Eliminar</button>
                   </form>
                 </div>
@@ -601,11 +602,15 @@
         row.append(document.createTextNode(`${item.name}${item.order_number ? ` · OC ${item.order_number}` : ''}${item.size ? ` · ${documentSize(item.size)}` : ''}`));
         const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'history-remove'; remove.textContent = '×'; remove.title = 'Eliminar de Pendientes';
         remove.onclick = async ()=>{
-          if(!confirm(`¿Eliminar ${item.name} de documentos pendientes?`)) return;
+          if(!await quoteConfirm(`¿Eliminar ${item.name} de documentos pendientes?`, 'Eliminar archivo')) return;
+          remove.disabled=true;
+          try {
           const result = await fetch(`/api/cotizaciones/${encodeURIComponent(quoteDocsId)}/documentos`, {method:'DELETE',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({file_id:item.id})});
           const payload = await result.json();
           if(!result.ok || !payload.ok) throw new Error(payload.error || 'No se pudo eliminar.');
           await loadQuoteDocs();
+          } catch(error) { quoteDocsError.textContent=error.message || 'No se pudo quitar el archivo.'; }
+          finally {remove.disabled=false;}
         };
         row.append(remove); quoteDocsList.append(row);
       });

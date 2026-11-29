@@ -54,6 +54,7 @@
   </style>
   <link rel="stylesheet" href="{{ url_for('static', filename='commerce_theme.css', v='1') }}">
   {% include "_pwa_head.html" %}
+{% include "_quote_surfaces.html" %}
 </head>
 <body class="commerce-ui">
   {% include "_commerce_icons.html" %}
@@ -79,7 +80,7 @@
 
         <div class="section-title">Documento</div>
         <div class="actions">
-          <a class="btn primary" href="{{ url_for('ui_inicio_cotizacion', enviar_mail=folio) }}"><svg class="line-icon" aria-hidden="true"><use href="#c-mail"/></svg>Enviar por mail</a>
+          <a class="btn primary" href="{{ url_for('ui_inicio_cotizacion', enviar_mail=folio) }}"><svg class="line-icon" aria-hidden="true"><use href="#c-mail"/></svg>Enviar por correo</a>
           <button class="btn whatsapp" id="sharePdf" type="button"><svg class="line-icon" aria-hidden="true"><use href="#c-external"/></svg>Compartir PDF por WhatsApp</button>
           <a class="btn" href="{{ archivo_url }}" target="_blank" rel="noopener"><svg class="line-icon" aria-hidden="true"><use href="#c-external"/></svg>Abrir PDF en Drive</a>
           <a class="btn" href="{{ carpeta_url }}" target="_blank" rel="noopener"><svg class="line-icon" aria-hidden="true"><use href="#c-folder"/></svg>Abrir carpeta en Drive</a>

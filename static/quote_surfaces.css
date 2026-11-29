@@ -1,0 +1,26 @@
+:root{--quote-blue:#155ab6;--quote-teal:#0e6662}
+html[data-theme=dark]{--quote-blue:#83beff;--quote-teal:#8ce0d4}
+.quote-confirm{box-sizing:border-box;width:min(92vw,26rem);border:1px solid var(--line,#8090a3);border-radius:18px;padding:22px;background:var(--card,Canvas);color:var(--ink,CanvasText);box-shadow:0 16px 55px #06152836}
+.quote-confirm::backdrop,#documentNameDialog::backdrop{background:#071428a8}
+.quote-confirm h2{margin:0;font:650 1.18rem system-ui}
+.quote-confirm p{line-height:1.5;margin:12px 0 20px}
+.quote-confirm footer{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.quote-confirm .quote-accept,.commerce-ui .btn.btn-primary,.commerce-ui .btn.primary{background:#155ab6;color:#fff;border-color:transparent}
+.quote-confirm.destructive .quote-accept{background:#ab3441;color:white}
+.commerce-ui :is(input,textarea,select,button,a,summary):focus-visible,.quote-confirm button:focus-visible{outline:2px solid var(--quote-blue);outline-offset:2px}
+.commerce-ui :is(.mail-card,.card,.flash,.cost-name,.mail-hint){overflow-wrap:anywhere}
+.commerce-ui .mail-card{border-radius:16px;border:1px solid var(--line);max-height:88dvh;overflow:auto}
+.commerce-ui .mail-head,.commerce-ui .mail-actions{background:var(--card);padding:12px 16px}
+.commerce-ui .mail-actions{position:sticky;bottom:0;border-top:1px solid var(--line);flex-wrap:wrap}
+.commerce-ui .mail-title{font-weight:650}
+.commerce-ui .mail-error{color:var(--danger)}
+.commerce-ui .save-actions .btn-ok{color:var(--quote-teal);border-color:currentColor}
+.commerce-ui .summary-strip .final{border-inline-start:3px solid var(--quote-teal)}
+.commerce-ui .cost-summary{min-height:46px}
+.commerce-ui .entry-panel.open{border-inline-start:3px solid var(--quote-blue)}
+.quote-secondary{margin:.6rem 0}
+.quote-secondary summary{cursor:pointer;color:var(--quote-blue);font-weight:600;padding:.55rem 0}
+.quote-delete-panel{max-width:30rem;margin:12vh auto;padding:1.3rem;border:1px solid var(--line,#8a98ab);border-radius:16px;background:var(--card,Canvas);color:var(--ink,CanvasText)}
+.quote-delete-panel form{display:flex;gap:.6rem;flex-wrap:wrap}
+.quote-delete-panel .boton-rojo{background:#ab3441;color:white}
+@media(max-width:620px){.quote-confirm button,.commerce-ui .mail-actions .btn,.commerce-ui .save-actions .btn{min-height:44px}.commerce-ui .save-actions{gap:10px}.commerce-ui .mail-input{font-size:16px}}

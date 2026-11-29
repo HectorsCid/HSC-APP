@@ -108,16 +108,15 @@ class BorradoresTest(unittest.TestCase):
         self.assertEqual(form.status_code, 200)
         self.assertIn(b"Guardar borrador", form.data)
         controls = FormControls(form.get_data(as_text=True))
-        # The name is now collected by a prompt and stored in a hidden field.
-        self.assertEqual(len(controls.find('input', id='nombre-borrador', name='nombre_borrador', type='hidden')), 1)
+        self.assertEqual(len(controls.find('input', id='nombre-borrador', name='nombre_borrador', type='text')), 1)
         save_buttons = controls.find('button', id='btn-guardar-borrador')
         self.assertEqual(len(save_buttons), 1)
         self.assertEqual(save_buttons[0]['form'], 'form-datos')
         self.assertEqual(save_buttons[0]['formaction'], '/borradores/guardar')
         self.assertEqual(save_buttons[0]['formmethod'], 'post')
         self.assertIn('formnovalidate', save_buttons[0])
-        self.assertIn(b"Escribe un nombre para identificar este borrador", form.data)
-        self.assertIn(b"Salir de la cotizaci", form.data)
+        self.assertIn(b"Dale un nombre al trabajo", form.data)
+        self.assertIn(b"Salir sin guardar", form.data)
         self.assertIn(b'href="/cotizaciones"', form.data)
 
         listado = self.client.get("/cotizaciones")
@@ -130,15 +129,16 @@ class BorradoresTest(unittest.TestCase):
         # These rows are rendered by JS. Scope expectations to each branch so
         # the draft's Delete button cannot satisfy a quotation action assertion.
         draft_actions, quote_actions = acciones.split('${it.borrador ? `', 1)[1].split('` : `', 1)
-        quote_actions = quote_actions.split('`}\n', 1)[0]
+        quote_actions = quote_actions.split('</form>\n                </div>', 1)[0]
         primary, menu = quote_actions.split('<div class="quote-menu"', 1)
         self.assertIn('title="Continuar editando"', draft_actions)
         self.assertIn('/borradores/${encodeURIComponent(it.id)}/continuar', draft_actions)
         self.assertLess(draft_actions.index('Continuar</a>'), draft_actions.index('Eliminar</button>'))
         self.assertIn('method="post" action="/borradores/${encodeURIComponent(it.id)}/eliminar"', draft_actions)
-        self.assertIn('href="${it.view_url}"', primary)
-        self.assertIn('href="${it.facturar_url}"', primary)
-        order = ['PDF</a>', 'Facturar</a>', 'data-quote-share=', 'data-quote-more=']
+        self.assertIn('class="quote-title"', acciones)
+        self.assertIn('it.facturar_url', primary)
+        self.assertIn('✓ Facturada', primary)
+        order = ['data-quote-share=', 'it.facturar_url', 'data-quote-more=']
         self.assertEqual(sorted(primary.index(item) for item in order), [primary.index(item) for item in order])
         self.assertIn('aria-label="Más acciones" aria-expanded="false"', primary)
         order = ['Corregir</a>', 'Duplicar</a>', 'Archivos</button>', 'Eliminar</button>']
@@ -147,7 +147,7 @@ class BorradoresTest(unittest.TestCase):
         self.assertIn('/cotizaciones/${encodeURIComponent(it.id)}/duplicar', menu)
         self.assertIn('method="post" action="/cotizaciones/${encodeURIComponent(it.id)}/eliminar"', menu)
         self.assertIn('El PDF permanecerá en Google Drive.', menu)
-        self.assertIn("onsubmit=\"return confirm(", menu)
+        self.assertIn("onsubmit=\"return quoteGuard(", menu)
 
         factura = self.client.get("/facturas/nueva")
         self.assertEqual(factura.status_code, 200)

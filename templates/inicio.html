@@ -248,6 +248,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='commerce_theme.css', v='1') }}">
   <script defer src="{{ url_for('static', filename='hsc_inputs.js') }}"></script>
   {% include "_pwa_head.html" %}
+<link rel="stylesheet" href="{{ url_for('static', filename='quote_form_layout.css') }}">
+{% include "_quote_surfaces.html" %}
 </head>
 <body class="commerce-ui">
   {% include "_commerce_icons.html" %}
@@ -267,16 +269,7 @@
         </button>
         <a class="btn salida-cotizacion" href="/inicio-app"><svg class="line-icon" aria-hidden="true"><use href="#c-home"/></svg><span class="nav-label">Inicio</span></a>
         <a class="btn salida-cotizacion" href="/cotizaciones"><svg class="line-icon" aria-hidden="true"><use href="#c-file"/></svg><span class="nav-label">Cotizaciones</span></a>
-        <button
-          id="btn-guardar-borrador"
-          class="btn"
-          type="submit"
-          form="form-datos"
-          formaction="{{ url_for('guardar_borrador') }}"
-          formmethod="post"
-          formnovalidate
-          title="Guardar borrador"
-        ><svg class="line-icon" aria-hidden="true"><use href="#c-save"/></svg><span class="nav-label">Guardar borrador</span></button>
+
         <button
           class="btn"
           type="submit"
@@ -289,8 +282,8 @@
         <details class="quote-overflow">
           <summary class="btn icon-btn" aria-label="Más acciones" title="Más acciones">•••</summary>
           <div class="quote-overflow-menu">
-            <a class="btn" href="{{ url_for('limpiar') }}" onclick="return confirm('¿Limpiar toda la cotización? Se borrarán el cliente, los datos capturados y todas las partidas.');"><svg class="line-icon" aria-hidden="true"><use href="#c-clean"/></svg>Limpiar formulario</a>
-            <a class="btn danger-quiet" href="{{ url_for('cancelar_cotizacion') }}" onclick="return confirm('¿Cancelar esta cotización? Se descartarán los datos y partidas que no hayas guardado como borrador.');"><svg class="line-icon" aria-hidden="true"><use href="#c-close"/></svg>Cancelar cotización</a>
+            <a class="btn" href="{{ url_for('limpiar') }}" onclick="return quoteGuard(event,'¿Limpiar toda la cotización? Se borrarán el cliente, los datos capturados y todas las partidas.','Limpiar cotización');"><svg class="line-icon" aria-hidden="true"><use href="#c-clean"/></svg>Limpiar formulario</a>
+            <a class="btn danger-quiet" href="{{ url_for('cancelar_cotizacion') }}" onclick="return quoteGuard(event,'¿Cancelar esta cotización? Se descartarán los datos y partidas que no hayas guardado como borrador.','Descartar cotización');"><svg class="line-icon" aria-hidden="true"><use href="#c-close"/></svg>Cancelar cotización</a>
           </div>
         </details>
       </div>
@@ -298,7 +291,7 @@
 
     {% with mensajes = get_flashed_messages() %}
       {% if mensajes %}
-        <div class="flash">
+        <div class="flash" role="status">
           {% for m in mensajes %}{{ m }}{% endfor %}
         </div>
       {% endif %}
@@ -326,13 +319,21 @@
           {% endfor %}
         </select>
 
-        <div class="actions client-tools">
+        <button id="cliente-trigger" class="btn" type="button" hidden aria-haspopup="dialog"></button>
+        <dialog id="cliente-dialog" aria-labelledby="cliente-titulo">
+          <div class="picker-head"><strong id="cliente-titulo">Cambiar cliente</strong><button type="button" class="btn" id="cliente-cerrar">Cerrar</button></div>
+          <label for="cliente-busca">Buscar cliente</label>
+          <input type="search" id="cliente-busca" placeholder="Escribe parte del nombre…" autocomplete="off">
+          <div id="cliente-resultados"></div>
+        </dialog>
+        <details class="quote-extra"><summary>Opciones del cliente</summary><div class="actions client-tools">
           <a class="btn" href="{{ url_for('nuevo_cliente') }}"><svg class="line-icon" aria-hidden="true"><use href="#c-plus"/></svg>Nuevo</a>
           <button class="btn" type="button" id="btnEditarCliente"><svg class="line-icon" aria-hidden="true"><use href="#c-edit"/></svg>Editar</button>
           <a class="btn" href="{{ url_for('repositorio') }}"><svg class="line-icon" aria-hidden="true"><use href="#c-folder"/></svg>Guardadas</a>
           <a class="btn danger-quiet" id="btnBorrarCliente" href="{{ url_for('borrar_cliente') }}"><svg class="line-icon" aria-hidden="true"><use href="#c-trash"/></svg>Borrar</a>
         </div>
 
+        </details>
         <div class="branch-row">
           <div><label for="sucursal">Sucursal, lote o proyecto</label>
           <select name="sucursal" id="sucursal" aria-describedby="sucursal-hint">
@@ -345,9 +346,10 @@
         </div>
         <div class="hint" id="sucursal-hint">Elige una sucursal guardada o cotiza al cliente general. Cada sucursal conserva su carpeta e historial.</div>
 
-        <label>Atención</label>
+        <label for="atencion">Atención</label>
         <select name="atencion" id="atencion" required></select>
 
+        <details class="quote-extra"><summary>Dirección, fecha y notas</summary>
         <label>Dirección</label>
         <input type="text" name="direccion" id="direccion" value="{{ datos.direccion or '' }}"/>
 
@@ -356,58 +358,21 @@
             <label>Fecha</label>
             <input type="date" name="fecha" value="{{ datos.fecha or today }}"/>
           </div>
-          <div>
-            <label>Tiempo de entrega</label>
-            <input type="text" name="tiempo" id="tiempo" value="{{ datos.tiempo or '' }}"/>
-          </div>
         </div>
 
         <label>Comentarios o aclaraciones</label>
         <textarea name="comentarios" id="comentarios" rows="3">{{ datos.comentarios or '' }}</textarea>
+        </details>
       </div>
 
-      <div class="card">
-        <div class="section-heading">
-          <span class="step-number">2</span>
-          <div><h3 class="section-title">Condiciones</h3><div class="subtle">Entrega, anticipo y vigencia</div></div>
-        </div>
-
-        <label>Anticipo</label>
-        <input type="text" name="anticipo" id="anticipo" value="{{ datos.anticipo or '' }}"/>
-
-        <label>Vigencia</label>
-        <input type="text" name="vigencia" id="vigencia" value="{{ datos.vigencia or '' }}"/>
-
-        <label>No. Cotización</label>
-        <input type="text" name="cotizacion" value="{{ datos.cotizacion or '' }}" placeholder="Se asignará al guardar o generar el PDF"/>
-        {% if not datos.cotizacion %}<div class="hint">Todavía no se ha consumido ningún folio.</div>{% endif %}
-
+      <div class="card quote-job"><label for="nombre-borrador">Nombre del trabajo</label>
         <input
           id="nombre-borrador"
-          type="hidden"
+          type="text" placeholder="Ej. Cambio de compresor"
           name="nombre_borrador"
           value="{{ datos.nombre_borrador or '' }}"
           maxlength="120"
         />
-        <details class="fiscal-options" {% if tasa_isr or tasa_iva_ret %}open{% endif %}>
-          <summary>Opciones fiscales y retenciones</summary>
-          <div class="fiscal-body">
-            <div class="row row-2">
-              <div><label>ISR retenido</label><select name="retencion_isr_tasa" id="retencion_isr_tasa">
-                <option value="0" {% if not tasa_isr %}selected{% endif %}>Sin ISR retenido</option>
-                <option value="0.0125" {% if tasa_isr == 0.0125 %}selected{% endif %}>ISR 1.25%</option>
-                <option value="0.1" {% if tasa_isr == 0.10 %}selected{% endif %}>ISR 10%</option>
-              </select></div>
-              <div><label>IVA retenido</label><select name="retencion_iva_tasa" id="retencion_iva_tasa">
-                <option value="0" {% if not tasa_iva_ret %}selected{% endif %}>Sin IVA retenido</option>
-                <option value="0.03" {% if tasa_iva_ret == 0.03 %}selected{% endif %}>3%</option><option value="0.04" {% if tasa_iva_ret == 0.04 %}selected{% endif %}>4%</option>
-                <option value="0.053333" {% if tasa_iva_ret == 0.053333 %}selected{% endif %}>5.3333%</option><option value="0.06" {% if tasa_iva_ret == 0.06 %}selected{% endif %}>6%</option>
-                <option value="0.106667" {% if tasa_iva_ret > 0.10666 and tasa_iva_ret < 0.10668 %}selected{% endif %}>10.6667%</option><option value="0.16" {% if tasa_iva_ret == 0.16 %}selected{% endif %}>16%</option>
-              </select></div>
-            </div>
-            <div class="hint">Se cargan desde el cliente y sólo cambian esta cotización.</div>
-          </div>
-        </details>
       </div>
     </form>
 
@@ -474,7 +439,7 @@
             <td class="t-actions">
               <div class="actions" style="gap:8px">
                 <a class="btn" href="{{ url_for('editar', indice=loop.index0) }}"><svg class="line-icon" aria-hidden="true"><use href="#c-edit"/></svg>Editar</a>
-                <a class="btn btn-danger" href="{{ url_for('eliminar', indice=loop.index0) }}"><svg class="line-icon" aria-hidden="true"><use href="#c-trash"/></svg>Borrar</a>
+                <a class="btn btn-danger" href="{{ url_for('eliminar', indice=loop.index0) }}" onclick="return quoteGuard(event,'Esta partida se quitará de la cotización.','Quitar partida');"><svg class="line-icon" aria-hidden="true"><use href="#c-trash"/></svg>Borrar</a>
               </div>
             </td>
           </tr>
@@ -489,6 +454,42 @@
       </div>
     </section>
 
+    <details class="card quote-conditions">
+      <summary>Condiciones <small id="cond-resumen"></small></summary>
+        <label for="tiempo">Tiempo de entrega</label>
+        <input form="form-datos" type="text" name="tiempo" id="tiempo" value="{{ datos.tiempo or '' }}"/>
+        <label>Anticipo</label>
+        <input form="form-datos" type="text" name="anticipo" id="anticipo" value="{{ datos.anticipo or '' }}"/>
+
+        <label>Vigencia</label>
+        <input form="form-datos" type="text" name="vigencia" id="vigencia" value="{{ datos.vigencia or '' }}"/>
+
+        <label>No. Cotización</label>
+        <input form="form-datos" type="text" name="cotizacion" value="{{ datos.cotizacion or '' }}" placeholder="Se asignará al guardar o generar el PDF"/>
+        {% if not datos.cotizacion %}<div class="hint">Todavía no se ha consumido ningún folio.</div>{% endif %}
+
+
+        <details class="fiscal-options" {% if tasa_isr or tasa_iva_ret %}open{% endif %}>
+          <summary>Opciones fiscales y retenciones</summary>
+          <div class="fiscal-body">
+            <div class="row row-2">
+              <div><label>ISR retenido</label><select form="form-datos" name="retencion_isr_tasa" id="retencion_isr_tasa">
+                <option value="0" {% if not tasa_isr %}selected{% endif %}>Sin ISR retenido</option>
+                <option value="0.0125" {% if tasa_isr == 0.0125 %}selected{% endif %}>ISR 1.25%</option>
+                <option value="0.1" {% if tasa_isr == 0.10 %}selected{% endif %}>ISR 10%</option>
+              </select></div>
+              <div><label>IVA retenido</label><select form="form-datos" name="retencion_iva_tasa" id="retencion_iva_tasa">
+                <option value="0" {% if not tasa_iva_ret %}selected{% endif %}>Sin IVA retenido</option>
+                <option value="0.03" {% if tasa_iva_ret == 0.03 %}selected{% endif %}>3%</option><option value="0.04" {% if tasa_iva_ret == 0.04 %}selected{% endif %}>4%</option>
+                <option value="0.053333" {% if tasa_iva_ret == 0.053333 %}selected{% endif %}>5.3333%</option><option value="0.06" {% if tasa_iva_ret == 0.06 %}selected{% endif %}>6%</option>
+                <option value="0.106667" {% if tasa_iva_ret > 0.10666 and tasa_iva_ret < 0.10668 %}selected{% endif %}>10.6667%</option><option value="0.16" {% if tasa_iva_ret == 0.16 %}selected{% endif %}>16%</option>
+              </select></div>
+            </div>
+            <div class="hint">Se cargan desde el cliente y sólo cambian esta cotización.</div>
+          </div>
+        </details>
+    </details>
+
     <div class="quote-summary" aria-label="Resumen de la cotización">
       <div class="quote-summary-inner">
         <div class="summary-values">
@@ -497,6 +498,16 @@
           <div class="summary-value summary-total"><span>Total</span><strong>{{ total|currency }}</strong></div>
         </div>
         <div class="summary-actions">
+        <button
+          id="btn-guardar-borrador"
+          class="btn"
+          type="submit"
+          form="form-datos"
+          formaction="{{ url_for('guardar_borrador') }}"
+          formmethod="post"
+          formnovalidate
+          title="Guardar borrador"
+        ><svg class="line-icon" aria-hidden="true"><use href="#c-save"/></svg>Guardar borrador</button>
           <button class="btn" type="submit" form="form-datos" formaction="{{ url_for('vista_previa') }}" formmethod="post"><svg class="line-icon" aria-hidden="true"><use href="#c-eye"/></svg>Vista previa</button>
           <button id="generateQuotePdf" class="btn btn-primary" type="submit" form="form-datos" formaction="{{ url_for('generar_pdf') }}" formmethod="post"><svg class="line-icon" aria-hidden="true"><use href="#c-file"/></svg>Generar PDF</button>
         </div>
@@ -516,7 +527,7 @@
       e.preventDefault();
       if(generating || !form.reportValidity())return;
       const field=document.getElementById('nombre-borrador');
-      const name=await askDocumentName('Nombre de la cotización',field.value);
+      const name=field.value.trim() || await askDocumentName('Nombre de la cotización',field.value);
       if(name===null)return;
       field.value=name;form.requestSubmit(button);
     });
@@ -616,30 +627,19 @@
     document.querySelectorAll('.salida-cotizacion').forEach(link => {
       link.addEventListener('click', event => {
         if (!cotizacionConCambios) return;
-        const salir = window.confirm(
-          '¿Salir de la cotización actual? Los cambios que no hayas guardado como borrador podrían perderse al iniciar otra cotización.'
-        );
-        if (!salir) event.preventDefault();
+        quoteGuard(event,'Los cambios que no hayas guardado como borrador podrían perderse.','Salir sin guardar');
       });
     });
 
     if (btnGuardarBorrador && nombreBorrador) {
       btnGuardarBorrador.addEventListener('click', event => {
-        const nombre = window.prompt(
-          'Escribe un nombre para identificar este borrador:',
-          nombreBorrador.value.trim()
-        );
-        if (nombre === null) {
+        if (!nombreBorrador.value.trim()) {
           event.preventDefault();
-          return;
-        }
-        if (!nombre.trim()) {
-          event.preventDefault();
-          window.alert('Escribe un nombre para guardar el borrador.');
           nombreBorrador.focus();
-          return;
+          nombreBorrador.setCustomValidity('Dale un nombre al trabajo para guardar el borrador.');
+          nombreBorrador.reportValidity();
+          nombreBorrador.setCustomValidity('');
         }
-        nombreBorrador.value = nombre.trim();
       });
     }
 
@@ -732,7 +732,7 @@
 
     const btnEditar = document.getElementById('btnEditarCliente');
     document.getElementById('btnSucursales').addEventListener('click', () => {
-      if (!selectCliente.value) { alert('Primero selecciona un cliente.'); return; }
+      if (!selectCliente.value) { selectCliente.reportValidity(); return; }
       formDatos.action = "{{ url_for('editar_sucursales_desde_cotizacion') }}";
       // Guardar los datos actuales antes de salir, sin exigir campos que aún
       // pueden estar vacíos en una cotización en proceso.
@@ -743,7 +743,7 @@
       btnEditar.addEventListener('click', () => {
         const c = selectCliente.value;
         if (!c) {
-          alert('Primero selecciona un cliente.');
+          selectCliente.reportValidity();
           return;
         }
         window.location.href = "{{ url_for('editar_cliente') }}?cliente=" + encodeURIComponent(c);
@@ -756,7 +756,7 @@
         event.preventDefault();
         const c = selectCliente.value;
         if (!c) {
-          alert('Primero selecciona un cliente.');
+          selectCliente.reportValidity();
           return;
         }
         window.location.href = "{{ url_for('borrar_cliente') }}?cliente=" + encodeURIComponent(c);
@@ -764,5 +764,6 @@
     }
   });
 </script>
+<script src="{{ url_for('static', filename='quote_client_picker.js') }}"></script>
 </body>
 </html>

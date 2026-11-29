@@ -212,12 +212,13 @@
           row.append(prompt,confirm,' ',keep);
           continue;
         }
-        const reschedule=actionButton('Cambiar hora',()=>{
+        const reschedule=actionButton('Cambiar hora',async ()=>{
           if(send.disabled)return;
           if(mode.value!=='later' || !time.value){
             mode.value='later';label();time.focus();note.textContent='Elige la nueva hora y vuelve a pulsar Cambiar hora.';return;
           }
-          if(window.confirm('¿Cambiar la fecha y hora de este correo programado?'))change('reschedule',job,items);
+          const message='¿Cambiar la fecha y hora de este correo programado?';
+          if(window.quoteConfirm ? await window.quoteConfirm(message,'Cambiar hora') : window.confirm(message))change('reschedule',job,items);
         });
         const cancel=actionButton('Cancelar envío',()=>{
           if(send.disabled)return;
