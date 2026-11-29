@@ -2278,6 +2278,36 @@ class OperationsStore(SheetDeliveryMixin):
                 )
         return bool(result.rowcount)
 
+    def reorder_report_evidence(self, report_id, before, after):
+        """Move only slot metadata, atomically, against the editor's snapshot."""
+        for layout in (before, after):
+            if not isinstance(layout, list) or len(layout) != 6 or any(x is not None and (not isinstance(x,str) or not x or len(x)>512) for x in layout):
+                raise ValueError("Orden de fotografías no válido.")
+        ids = [x for x in before if x]
+        if len(ids) != len(set(ids)) or sorted(ids) != sorted(x for x in after if x):
+            raise ValueError("El orden debe conservar todas las fotografías.")
+        self.initialize()
+        p = self.placeholder
+        with self.connection() as conn:
+            self._lock_report(conn, report_id)
+            report = conn.execute(f"SELECT state FROM operations_reports WHERE id={p} AND source='app'", (report_id,)).fetchone()
+            if not report or report[0] != 'draft':
+                raise ValueError("Sólo se pueden acomodar fotos de un borrador.")
+            current = [None]*6
+            for pos, mid, drive, storage in conn.execute(f'SELECT position,mutation_id,drive_ref,storage_ref FROM operations_evidence WHERE report_id={p}',(report_id,)).fetchall():
+                if not mid or not (drive or storage):
+                    raise ValueError("Espera a que termine la carga antes de acomodar.")
+                current[pos-1] = mid
+            if current == after:
+                return
+            if current != before:
+                raise ValueError("Las fotos cambiaron en otro dispositivo. Revisa su orden y vuelve a intentar.")
+            conn.execute(f'UPDATE operations_evidence SET position=-position WHERE report_id={p}',(report_id,))
+            for pos, mid in enumerate(after,1):
+                if mid:
+                    conn.execute(f'UPDATE operations_evidence SET position={p} WHERE report_id={p} AND mutation_id={p}',(pos,report_id,mid))
+            conn.execute(f'UPDATE operations_reports SET revision=revision+1,updated_at={p} WHERE id={p}',(_now(),report_id))
+
     def delete_report_evidence(self, report_id, mutation_id, *, actor_id=None, allow_any=False):
         """Quita una fotografía confirmada únicamente mientras el reporte siga en borrador."""
         self.initialize()

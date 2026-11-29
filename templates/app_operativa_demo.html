@@ -133,7 +133,7 @@
     #reportDates summary{width:fit-content;color:var(--brand-2)} #reportDates summary::after{content:"⌄"} #reportDates[open] summary::after{transform:rotate(180deg)}
   </style>
   <link rel="stylesheet" href="{{ url_for('static', filename='operations_profile.css', v='20260923-1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='operations_technician_refresh.css', v='20261129-3') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='operations_technician_refresh.css', v='20261129-4') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='equipment_detail.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='client_grid.css', v='logo-retry-1') }}">
   <script defer src="{{ url_for('static', filename='nested_list_scroll.js') }}"></script>
@@ -250,7 +250,7 @@
         <details class="form-section" data-default-closed><summary><span class="report-section-icon">⌕</span><span>Correctivo y partes<small>Ábrelo solamente cuando corresponda</small></span></summary><div class="section-body"><div class="field"><label>Rutina de mantenimiento correctivo</label><textarea name="correctivo"></textarea></div><div class="field"><label>Partes utilizadas</label><input type="hidden" name="partes"><div id="reportPartsList"></div><button class="mini-btn" type="button" id="addReportPart">＋ Agregar parte</button><p class="editor-note">Agrega solamente las refacciones realmente utilizadas y su cantidad.</p></div></div></details>
         <section class="form-section report-fault-section"><label class="check-row report-fault-check"><input type="checkbox" name="falla_grave" id="reportSevereFault"><span><b>Reportar una falla grave</b><small>Actívalo sólo si requiere seguimiento prioritario</small></span></label><div id="reportSevereFaultFields" class="report-fault-fields" hidden><div class="field"><label>Descripción de la falla grave</label><textarea name="falla_descripcion" placeholder="Describe qué sucede y qué atención requiere"></textarea></div><div class="field"><label>Prioridad</label><select name="falla_prioridad"><option>Alta</option><option>Requiere paro inmediato</option><option>Programar revisión</option></select></div><p class="editor-note">Al finalizar, la falla quedará vinculada a este equipo y aparecerá en HSC Partner.</p></div></section>
         <section class="form-section report-notes-section"><div class="field"><label for="reportNotes"><b>Observaciones y recomendaciones</b></label><textarea id="reportNotes" name="notas"></textarea></div></section>
-        <details class="form-section report-evidence-section" id="reportEvidenceSection" data-default-closed><summary><span class="report-section-icon">▧</span><span>Evidencias<small id="reportEvidenceSummary">0 de 6 fotografías</small></span></summary><div class="section-body"><div class="field report-evidence-tools"><p id="reportCollaborationStatus" class="editor-note" aria-live="polite">Reporte compartido · conectando…</p><p class="report-evidence-instruction"><b>Elige directamente el espacio</b><span>Toma o selecciona la fotografía exacta para Foto 1–Foto 6.</span></p><select id="reportEvidenceSlot" aria-label="Posición seleccionada" hidden><option value="1">Foto 1</option></select><div id="reportEvidenceSlots" class="report-evidence-slot-grid" aria-label="Espacios para fotografías"></div><input id="reportEvidenceCamera" type="file" accept="image/*" capture="environment" hidden><input id="reportEvidenceSingle" type="file" accept="image/*" hidden><label class="secondary photo-trigger report-evidence-bulk" id="reportGalleryButton" for="reportEvidence">▧ Elegir varias del teléfono</label><input id="reportEvidence" type="file" multiple accept="image/*" hidden><p class="editor-note" id="evidencePickerHint">Quedan 6 espacios. Se comprimirán en este teléfono antes de guardarse y enviarse.</p><p class="editor-note report-evidence-detail">Cada imagen conserva su lugar Foto 1–Foto 6. Si otra persona ocupa el mismo lugar, el servidor asignará el siguiente libre. Las fotos se resguardan en este dispositivo y se agregan al reporte compartido cuando hay conexión.</p><p id="evidenceStatus" aria-live="polite" class="editor-note">0 de 6 fotos</p><div id="evidenceError" role="alert" class="editor-error"></div><div id="evidenceList" class="equipment-list"></div><div id="existingEvidenceList" class="evidence-grid"></div></div><div class="report-evidence-danger"><button class="danger" type="button" id="discardDraft" hidden>Descartar borrador</button></div></div></details>
+        <details class="form-section report-evidence-section" id="reportEvidenceSection" data-default-closed><summary><span class="report-section-icon">▧</span><span>Evidencias<small id="reportEvidenceSummary">0 de 6 fotografías</small></span></summary><div class="section-body"><div class="field report-evidence-tools"><p id="reportCollaborationStatus" class="editor-note" aria-live="polite">Reporte compartido · conectando…</p><select id="reportEvidenceSlot" aria-label="Posición seleccionada" hidden><option value="1">Foto 1</option></select><div class="ev-capture"><button class="primary" type="button" id="evTake">▣ Tomar foto</button><button class="secondary" type="button" id="reportGalleryButton">▧ Galería</button></div><div id="reportEvidenceSlots" class="report-evidence-slot-grid" aria-label="Espacios para fotografías"></div><input id="reportEvidenceCamera" type="file" accept="image/*" capture="environment" hidden><input id="reportEvidenceSingle" type="file" accept="image/*" hidden><input id="reportEvidence" type="file" multiple accept="image/*" hidden><p class="editor-note" id="evidencePickerHint">Quedan 6 espacios. Se comprimirán en este teléfono antes de guardarse y enviarse.</p><p id="evidenceStatus" aria-live="polite" class="editor-note"></p><div id="evidenceError" role="alert" class="editor-error"></div><div hidden id="evidenceList" class="equipment-list"></div><div hidden id="existingEvidenceList" class="evidence-grid"></div></div><div class="report-evidence-danger"><button class="danger" type="button" id="discardDraft" hidden>Descartar borrador</button></div></div></details>
         <div class="form-actions report-primary-actions"><button class="secondary report-evidence-shortcut" type="button" id="openReportEvidence"><span>▧</span><span>Evidencias<small id="reportEvidenceActionCount">0/6</small></span></button><button class="secondary" type="button" id="saveDraft">Guardar</button><button class="primary" type="submit">Finalizar</button></div>
       </form>
     </section>
@@ -398,6 +398,7 @@
 <script src="/static/client_grid.js?v=1"></script>
 <script src="/static/receipt_queue.js?v=4"></script>
 <script src="/static/photo_memory_cache.js?v=2"></script>
+<script src="/static/report_photo_grid.js?v=1"></script>
 <script src="/static/operations_response.js?v=1"></script>
 <script src="/static/pending_actions_audit.js?v=2"></script>
 <script src="/static/report_collaboration.js?v=1"></script>
@@ -2142,6 +2143,7 @@ function equipmentCard(e){const meta=equipmentMeta[e[0]];return `<div class="equ
       // before touching its photos, including edits retaining the old folio.
       if(await recoverConfirmedReportUpload(upload))return;
       for(let index=0;index<upload.photos.length;index++){
+        if(upload.photos[index].uploaded)continue;
         const formData=new FormData();formData.append('file',upload.photos[index].file,upload.photos[index].file.name);formData.append('mutation_id',upload.photos[index].mutationId);
         const position=Number(upload.photos[index].slot)||index+1,response=await hscFetch(`/api/operaciones/reports/${encodeURIComponent(upload.id)}/evidence/${position}`,{method:'POST',body:formData,headers:{Accept:'application/json'}},45000);
         let payload={};try{payload=await response.json()}catch(_){}if(!response.ok||!payload.ok)throw Object.assign(Error(payload.error||`No se pudo subir Foto${position}.`),{status:response.status,code:payload.code,conflicts:payload.conflicts,reportId:payload.report_id});upload.photos[index].slot=Number(payload.evidence?.position||position);upload.photos[index].uploaded=true;
@@ -2224,16 +2226,17 @@ function equipmentCard(e){const meta=equipmentMeta[e[0]];return `<div class="equ
     }finally{image.src='';if(canvas){canvas.width=0;canvas.height=0}URL.revokeObjectURL(sourceUrl)}
   }
   async function uploadDraftEvidence(photos=evidenceForReport(),context=activeReportContext,manual=false){
-    if(!context?.draftId||context.discarding||context.completedRemotely||context.conflicts?.length||!shouldSyncNow(manual))return;
+    if(!context?.draftId||context.orderBusy||context.discarding||context.completedRemotely||context.conflicts?.length||!shouldSyncNow(manual))return;
     if(reportPhotoFlights.has(context.key))return reportPhotoFlights.get(context.key);
     const flight=Promise.resolve().then(async()=>{try{
       for(const photo of photos){
         if(photo.uploaded)continue;if(context.discarding)break;if(!photo.backedUp)throw Error('La fotografía debe tener respaldo local antes de enviarse.');
         const formData=new FormData();formData.append('file',photo.file,photo.file.name);formData.append('mutation_id',photo.mutationId);
+        photo.sendFailed=true;
         const preferred=Number(photo.slot)||1,response=await hscFetch(`/api/operaciones/reports/${encodeURIComponent(context.draftId)}/evidence/${preferred}`,{method:'POST',body:formData,headers:{Accept:'application/json'}},45000);
         let payload={};try{payload=await response.json()}catch(_){}
-        if(!response.ok||!payload.ok)throw Object.assign(Error(payload.error||`No se pudo compartir Foto ${preferred}.`),{status:response.status,code:payload.code});
-        photo.slot=Number(payload.evidence?.position||preferred);photo.uploaded=true;
+        if(!response.ok||!payload.ok){photo.sendFailed=true;throw Object.assign(Error(payload.error||`No se pudo compartir Foto ${preferred}.`),{status:response.status,code:payload.code})}
+        photo.slot=Number(payload.evidence?.position||preferred);photo.uploaded=true;photo.sendFailed=false;
         await persistEvidence(context.key,[photo]);
         const loaded=reportEvidenceByKey.get(context.key)?.find(item=>item.mutationId===photo.mutationId);if(loaded){loaded.slot=photo.slot;loaded.uploaded=true}
       }
@@ -2242,7 +2245,7 @@ function equipmentCard(e){const meta=equipmentMeta[e[0]];return `<div class="equ
     reportPhotoFlights.set(context.key,flight);return flight;
   }
   async function refreshReportCollaboration(force=false){
-    const context=activeReportContext;if(current!=='report'||!context?.draftId||document.hidden||!shouldSyncNow()||reportDraftFlights.has(context.key)||context.liveBusy)return;
+    const context=activeReportContext;if(current!=='report'||!context?.draftId||document.hidden||!shouldSyncNow()||reportDraftFlights.has(context.key)||context.liveBusy||context.orderBusy)return;
     context.liveBusy=true;
     try{
       const since=force?-1:Number(context.revision??-1),response=await hscFetch(`/api/operaciones/reports/${encodeURIComponent(context.draftId)}/live?since=${encodeURIComponent(since)}`,{headers:{Accept:'application/json'}},12000),data=await response.json();
@@ -2256,6 +2259,10 @@ function equipmentCard(e){const meta=equipmentMeta[e[0]];return `<div class="equ
       if(data.changed&&Number(data.revision)>=Number(context.revision)){
         acceptReportState(context,data.payload||{},data.revision);
         if((data.evidence||[]).length||!context.editReportId)context.existingEvidence=data.evidence||[];
+        for(const photo of reportEvidenceByKey.get(context.key)||[]){
+          const remote=context.existingEvidence?.find(r=>r.mutation_id===photo.mutationId);
+          if(remote&&photo.uploaded)photo.slot=Number(remote.position);
+        }
         renderExistingEvidence();renderEvidence();
       }
     }catch(_){$('#reportCollaborationStatus').textContent='Reporte compartido · sin conexión temporal'}finally{context.liveBusy=false}
@@ -2287,14 +2294,61 @@ function equipmentCard(e){const meta=equipmentMeta[e[0]];return `<div class="equ
     $('#reportEvidence').disabled=$('#reportEvidenceCamera').disabled=$('#reportEvidenceSingle').disabled=!vacant.length||evidenceBusy;
     $('#reportGalleryButton').setAttribute('aria-disabled',String(!vacant.length||evidenceBusy));
     const localBySlot=new Map(photos.map(photo=>[Number(photo.slot),photo])),sharedBySlot=new Map((activeReportContext?.existingEvidence||[]).map(item=>[Number(item.position),item]));
-    $('#reportEvidenceSlots').innerHTML=[1,2,3,4,5,6].map(slot=>{const local=localBySlot.get(slot),shared=sharedBySlot.get(slot),occupied=local||shared,status=local?(local.uploaded?'Confirmada':local.backedUp?'Lista para enviar':'Sin respaldo'):shared?'Confirmada':'Vacía';return `<article class="report-evidence-slot ${occupied?'occupied':'empty'}"><header><b>Foto ${slot}</b><span>${status}</span></header>${occupied?`<div class="report-evidence-slot-state" aria-label="Foto ${slot} ocupada">✓</div>`:`<div class="report-evidence-slot-actions"><label class="mini-btn" for="reportEvidenceCamera" data-evidence-target-slot="${slot}">📷 Tomar</label><label class="mini-btn" for="reportEvidenceSingle" data-evidence-target-slot="${slot}">▧ Subir</label></div>`}</article>`}).join('');
-    $('#evidencePickerHint').textContent=vacant.length?`Quedan ${vacant.length} espacio(s). Puedes elegir hasta ${vacant.length} foto(s); se comprimirán en este teléfono.`:'Ya están ocupadas Foto 1–Foto 6.';
-    $('#evidenceStatus').textContent=`${occupiedCount} de 6 fotos · ${totalMb.toFixed(totalMb>=10?1:2)} MB locales · ${selectedEquipment} · R${selectedRound}${serverCount?' · compartidas':''}`;
+    $('#evTake').disabled=$('#reportGalleryButton').disabled=!vacant.length||evidenceBusy;
+    $('#reportEvidenceSlots').innerHTML=[1,2,3,4,5,6].map(slot=>{
+      const local=localBySlot.get(slot),shared=sharedBySlot.get(slot),item=local||shared;
+      if(!item)return `<article class="ev-tile ev-empty" data-photo-tile="${slot}"><button type="button" aria-label="Agregar Foto ${slot}">＋ Foto ${slot}</button></article>`;
+      const failed=local&&(!local.backedUp||local.sendFailed),status=failed?'↻ Reintentar':local&&!local.uploaded?'En el teléfono':'✓ Enviada';
+      return `<article class="ev-tile" data-photo-tile="${slot}" data-occupied="1"><button type="button" class="ev-thumb" aria-label="Ampliar Foto ${slot}"><b>Foto ${slot}</b><img draggable="false" src="${escapeHtml(item.url||'')}" alt=""></button>${failed?`<button type="button" data-ev-retry>${status}</button>`:`<small>${status}</small>`}</article>`;
+    }).join('');
+    $('#evidencePickerHint').textContent=occupiedCount?'Mantén presionada una foto para moverla.':'';
+    $('#evidenceStatus').textContent=`${selectedEquipment} · Ronda ${selectedRound}`;
     $('#reportEvidenceSummary').textContent=`${occupiedCount} de 6 fotografías`;
     $('#reportEvidenceActionCount').textContent=`${occupiedCount}/6`;
     $('#evidenceList').innerHTML=photos.map((photo,index)=>{const choices=[photo.slot,...vacant].sort((a,b)=>a-b);return `<article class="form-section" style="padding:10px;margin:0;min-width:0"><img src="${escapeHtml(photo.url)}" alt="Foto ${photo.slot}" style="width:100%;height:130px;object-fit:contain;border-radius:10px"><label><b>Posición</b><select data-evidence-slot data-index="${index}" ${photo.uploaded?'disabled':''}>${choices.map(slot=>`<option value="${slot}" ${slot===photo.slot?'selected':''}>Foto ${slot}</option>`).join('')}</select></label><p class="editor-note" style="overflow-wrap:anywhere">${escapeHtml(photo.file.name)}${photo.uploaded?' · confirmada en el servidor':photo.backedUp?' · respaldo local confirmado':' · SIN RESPALDO'}</p><button class="mini-btn" type="button" data-evidence-action="remove" data-index="${index}">${photo.uploaded?'Quitar y reemplazar':'Quitar Foto '+photo.slot}</button></article>`}).join('');
   }
-  $('#reportEvidenceSlots').onclick=event=>{const action=event.target.closest('[data-evidence-target-slot]');if(!action||evidenceBusy)return;const slot=Number(action.dataset.evidenceTargetSlot);if(vacantEvidenceSlots().includes(slot))$('#reportEvidenceSlot').value=String(slot)};
+  $('#evTake').onclick=()=>{const slot=vacantEvidenceSlots()[0];if(slot){$('#reportEvidenceSlot').value=String(slot);$('#reportEvidenceCamera').click()}};
+  $('#reportGalleryButton').onclick=()=>$('#reportEvidence').click();
+  const slotItems=()=>{const items=Array(6).fill(null);for(const r of activeReportContext?.existingEvidence||[])items[r.position-1]={id:r.mutation_id,url:r.url,remote:true};
+    for(const p of evidenceForReport())items[p.slot-1]={id:p.mutationId,url:p.url,local:p,remote:p.uploaded};return items};
+  async function moveEvidence(from,to,original){
+    const ctx=activeReportContext,items=slotItems(),layout=items.map(x=>x?.id||null);
+    if(!ctx||evidenceBusy||ctx.completedRemotely||reportPhotoFlights.has(ctx.key)||ctx.liveBusy||JSON.stringify(original)!==JSON.stringify(layout)||items.some(x=>x&&!x.id)){toast('Las fotos se están actualizando. Vuelve a intentar.');return}
+    const next=HscReportPhotos.moved(items,from-1,to-1),remote=arr=>arr.map(x=>x?.remote?x.id:null),before=remote(items),after=remote(next);
+    ctx.orderBusy=true;evidenceBusy=true;$('#reportForm button[type="submit"]').disabled=true;
+    try{
+      if(JSON.stringify(before)!==JSON.stringify(after)){
+        if(!ctx.draftId||!shouldSyncNow(true))throw Error('Necesitas conexión para mover fotos ya enviadas.');
+        await operationsPost('/api/operaciones/reports/'+encodeURIComponent(ctx.draftId)+'/evidence/order',{before,after});
+        for(const r of ctx.existingEvidence||[]){const pos=after.indexOf(r.mutation_id)+1;if(pos){r.position=pos;if(r.url)r.url=r.url.replace(/(\/evidence\/)\d+(?=[?#]|$)/,(_,prefix)=>prefix+pos)}}
+      }
+      next.forEach((x,i)=>{if(x?.local)x.local.slot=i+1});
+      const local=next.filter(x=>x?.local).map(x=>x.local);
+      if(local.length){try{await persistEvidence(ctx.key,local)}catch(error){if(JSON.stringify(before)===JSON.stringify(after))items.forEach((x,i)=>{if(x?.local)x.local.slot=i+1});else local.forEach(photo=>photo.backedUp=false);throw error}}
+      toast('Orden de fotos guardado');
+    }catch(e){$('#evidenceError').textContent=e.message;toast(e.message)}
+    finally{ctx.orderBusy=false;evidenceBusy=false;await refreshReportCollaboration(true);renderEvidence()}
+  }
+  const evDialog=document.createElement('dialog');evDialog.className='ev-dialog';evDialog.setAttribute('aria-label','Opciones de fotografía');document.body.append(evDialog);
+  function openEvidenceTile(slot,retry){
+    const item=slotItems()[slot-1],ctx=activeReportContext;
+    if(retry&&item?.local){retryOneEvidence(item.local,ctx);return}
+    const actions=item?'<button type="button" data-ev="remove">Quitar foto</button>':'<button type="button" data-ev="camera">Tomar foto</button><button type="button" data-ev="gallery">Galería</button>';
+    evDialog.innerHTML=`<header><b>Foto ${slot}</b><button type="button" data-ev="close">Cerrar</button></header>${item?`<img src="${escapeHtml(item.url||'')}" alt="Foto ${slot} ampliada">`:''}<footer>${actions}</footer>`;
+    evDialog.onclick=e=>{const a=e.target.closest('[data-ev]')?.dataset.ev;if(!a)return;evDialog.close();if(a==='close')return;
+      if(activeReportContext!==ctx||slotItems()[slot-1]?.id!==item?.id){toast('La foto cambió; vuelve a abrirla.');return}
+      if(a==='remove'){const btn=item.local?$('#evidenceList').querySelector('[data-index="'+evidenceForReport().indexOf(item.local)+'"][data-evidence-action]'):$('#existingEvidenceList').querySelector('[data-position="'+slot+'"]');btn?.click();return}
+      $('#reportEvidenceSlot').value=String(slot);$(a==='camera'?'#reportEvidenceCamera':'#reportEvidenceSingle').click();
+    };evDialog.showModal();
+  }
+  async function retryOneEvidence(photo,ctx){
+    if(evidenceBusy||!ctx)return;evidenceBusy=true;
+    try{if(!photo.backedUp)await persistEvidence(ctx.key,[photo]);if(!shouldSyncNow(true))throw Error('Foto guardada aquí. Reintenta cuando tengas conexión.');
+      await saveActiveReportDraft(false);if(!ctx.draftId)throw Error('Aún no se confirmó el borrador.');await uploadDraftEvidence([photo],ctx,true);
+      if(photo.uploaded)$('#evidenceError').textContent='';
+    }catch(e){photo.sendFailed=true;$('#evidenceError').textContent=e.message}finally{evidenceBusy=false;renderEvidence()}
+  }
+  HscReportPhotos.attach($('#reportEvidenceSlots'),{busy:()=>evidenceBusy,layout:()=>slotItems().map(x=>x?.id||null),move:moveEvidence,open:openEvidenceTile});
   $('#evidenceList').onclick=async event=>{
     const button=event.target.closest('[data-evidence-action]');if(!button||evidenceBusy)return;
     const photos=evidenceForReport(),index=Number(button.dataset.index),photo=photos[index];if(!photo)return;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hsc-shell-v64';
+const CACHE_NAME = 'hsc-shell-v65';
 const SAFE_ASSETS = [
   '/static/hsc_theme.css',
   '/static/hsc_theme.js',
@@ -13,6 +13,7 @@ const SAFE_ASSETS = [
   '/static/photo_preflight.js',
   '/static/operations_session.js',
   '/static/operations_technician_refresh.css',
+  '/static/report_photo_grid.js',
   '/static/equipment_detail.css',
   '/static/nested_list_scroll.js',
   '/static/client_grid.js',

@@ -5140,6 +5140,22 @@ def api_operaciones_cancel_report_upload(report_id):
         return jsonify(ok=False, code=getattr(exc, 'code', ''), error=str(exc)), 409
 
 
+@app.post('/api/operaciones/reports/<path:report_id>/evidence/order')
+def api_operaciones_order_evidence(report_id):
+    denied = _operations_forbidden('admin', 'technician') or _operations_permission_forbidden('createReports')
+    if denied:
+        return denied
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify(ok=False,error="Orden no válido."),400
+    try:
+        OPERACIONES_STORE.reorder_report_evidence(report_id, body.get('before'), body.get('after'))
+    except ValueError as exc:
+        return jsonify(ok=False,error=str(exc)),409
+    _invalidate_operations_cache()
+    return jsonify(ok=True)
+
+
 @app.delete('/api/operaciones/reports/<path:report_id>/evidence/<path:mutation_id>')
 def api_operaciones_delete_report_evidence(report_id, mutation_id):
     denied = _operations_forbidden('admin', 'technician') or _operations_permission_forbidden('createReports')

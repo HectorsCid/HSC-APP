@@ -50,7 +50,8 @@ async function evidenceOpen(page){await page.locator('#reportEvidenceSection').e
     await a.evaluate(()=>window.__denyPhotoWrite=false);await a.locator('#retryEvidenceBackup').click();
     await a.waitForFunction(()=>document.querySelector('#evidenceList').textContent.includes('respaldo local confirmado'));
     assert.equal((await records(a)).length,1);
-    await a.locator('[data-evidence-action="remove"]').click();
+    await a.locator('[data-photo-tile="1"] .ev-thumb').click();
+    await a.locator('dialog [data-ev="remove"]').click();
     await a.waitForFunction(()=>document.querySelectorAll('#evidenceList img').length===0);
     await a.locator('#reportEvidence').setInputFiles(Array.from({length:6},(_,i)=>({name:`synthetic-${i}.jpg`,mimeType:'image/jpeg',buffer:photo})));
     await a.waitForFunction(()=>document.querySelectorAll('#evidenceList .editor-note').length===6&&[...document.querySelectorAll('#evidenceList .editor-note')].every(el=>el.textContent.includes('respaldo local confirmado')));

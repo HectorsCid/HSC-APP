@@ -325,3 +325,17 @@ body[data-active-mode="tech"] #clientFaultList .fault-description{line-height:1.
 body[data-active-mode="tech"] :is(#faultModal,#faultDetailModal,#worklistEditor) .sheet{background:var(--surface);border:1px solid var(--line)}
 body[data-active-mode="tech"] :is(#faultModal,#faultDetailModal) :is(textarea,select,input:not([type="file"])){background:var(--deep);color:var(--text);border-radius:10px}
 body[data-active-mode="tech"] #worklistItems .equipment-card:focus-visible{outline:2px solid var(--brand-2);outline-offset:-3px}
+.ev-capture{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:4px 0 10px}
+.ev-capture button{min-height:46px}
+#reportEvidenceSlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:9px}
+.ev-tile{min-width:0;min-height:94px;display:flex;flex-direction:column;justify-content:space-between;padding:7px;border:1px solid var(--line);border-radius:13px;background:var(--deep);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ev-tile button,.ev-tile small{border:0;color:var(--text);background:none;text-align:left;font:inherit}
+.ev-tile .ev-thumb{padding:0;width:100%;cursor:zoom-in}
+.ev-thumb b{display:block;margin-bottom:5px}.ev-thumb img{display:block;width:100%;height:clamp(74px,22vw,155px);object-fit:cover;border-radius:7px}
+.ev-tile small{color:var(--muted);font-size:.82rem;padding-top:4px}.ev-tile button[data-ev-retry]{color:var(--brand-2);min-height:36px;cursor:pointer}
+.ev-tile.ev-empty{border-style:dashed}.ev-empty button{flex:1;text-align:center;cursor:pointer}
+.ev-tile.ev-held{opacity:.65}.ev-tile.ev-drop{outline:3px solid var(--brand);outline-offset:-3px}
+.ev-dialog{width:min(94vw,700px);border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--text);padding:15px}
+.ev-dialog::backdrop{background:#000b}.ev-dialog header,.ev-dialog footer{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.ev-dialog img{display:block;width:100%;max-height:65vh;object-fit:contain;margin:10px 0}.ev-dialog button{min-height:44px;background:var(--deep);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+#reportEvidenceSection [hidden]{display:none!important}

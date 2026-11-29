@@ -60,6 +60,26 @@ class ReportCollaborationTests(unittest.TestCase):
         self.assertEqual("Cambio reciente del técnico conectado", retried["payload"]["notas"])
         self.assertEqual("72", retried["payload"]["p1"])
 
+    def test_reorder_six_photos_without_replacing_files(self):
+        rid = self.store.save_report_draft({"client_id":"C1","equipment_id":"EQ1","round":"2",
+            "payload":{"inicio":"2026-09-25","fin":"2026-09-25"}})["id"]
+        before = [f"photo-{n}" for n in range(6)]
+        for i, mid in enumerate(before, 1):
+            self.store.reserve_report_evidence(rid, i, mid, actor_id="T", actor_name="T")
+            self.store.complete_report_evidence(rid, mid, "drive-"+mid, storage_ref="ref-"+mid)
+        after = before[-1:] + before[:-1]
+        self.store.reorder_report_evidence(rid, before, after)
+        self.store.reorder_report_evidence(rid, before, after)
+        with self.assertRaises(ValueError):
+            self.store.reorder_report_evidence(rid, before, list(reversed(before)))
+        with self.store.connection() as conn:
+            rows = conn.execute("SELECT position,storage_ref FROM operations_evidence WHERE report_id=? ORDER BY position",(rid,)).fetchall()
+        self.assertEqual([tuple(row) for row in rows], [(i,"ref-"+mid) for i,mid in enumerate(after,1)])
+        from operaciones_sync import _entity_snapshot
+        self.store.finalize_report(rid)
+        fields = _entity_snapshot(self.store, {"entity_type":"report","entity_id":rid})[-1]
+        self.assertEqual([fields[f"Foto{i}"] for i in range(1,7)], ["ref-"+mid for mid in after])
+
     def test_evidence_reservations_are_distinct_and_idempotent(self):
         draft = self.store.save_report_draft({
             "client_id": "C1", "equipment_id": "EQ1", "round": "2",
