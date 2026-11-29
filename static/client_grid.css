@@ -1,5 +1,10 @@
 #clientList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:stretch}
 #clientList .client-order-row{display:flex;flex-direction:column;min-width:0;gap:5px}
+#clientList .client-order-row,#partnerClientLogo{position:relative}
+.client-logo-retry{position:absolute;z-index:1;inset:0;display:flex;align-items:flex-end;justify-content:flex-end;padding:2px 5px;background:transparent;border:0;border-radius:inherit;color:inherit;font:bold 17px/1 system-ui;cursor:pointer}
+#clientList .client-logo-retry{inset:18px auto auto 50%;transform:translateX(-50%);width:76px;height:76px;border-radius:20px}
+#clientList.reordering .client-logo-retry{display:none}
+.client-logo-retry:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 #clientList .client-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;width:100%;height:100%;min-height:185px;padding:17px 10px;text-align:center;border-radius:20px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:border-color .15s,background .15s}
 #clientList .client-logo{width:76px;height:76px;flex:none;border-radius:20px;pointer-events:none}
 #clientList .card-copy{min-width:0;width:100%;pointer-events:none}

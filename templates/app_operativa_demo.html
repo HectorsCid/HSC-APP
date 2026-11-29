@@ -135,7 +135,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='operations_profile.css', v='20260923-1') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='operations_technician_refresh.css', v='20261129-3') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='equipment_detail.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='client_grid.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='client_grid.css', v='logo-retry-1') }}">
   <script defer src="{{ url_for('static', filename='nested_list_scroll.js') }}"></script>
 </head>
 <body data-offline-shell="{{ 'true' if operations_offline_shell|default(false) else 'false' }}" data-operations-shell="true" data-operations-role="{{ operations_role|default('technician') }}" data-operations-owner="{{ 'true' if operations_is_owner|default(false) else 'false' }}" data-pwa-install-disabled="{{ 'true' if operations_is_owner|default(false) else 'false' }}" data-app-kind="{{ operations_app_kind|default('technician') }}" data-user-id="{{ operations_user_id|default('owner') }}" data-user-name="{{ operations_user_name|default('Héctor Silva Cid') }}" data-client-id="{{ operations_client_id|default('') }}" data-permissions="{{ operations_permissions|default({})|tojson|forceescape }}">
@@ -397,7 +397,7 @@
 <script src="/static/operations_refresh.js?v=1"></script>
 <script src="/static/client_grid.js?v=1"></script>
 <script src="/static/receipt_queue.js?v=4"></script>
-<script src="/static/photo_memory_cache.js?v=1"></script>
+<script src="/static/photo_memory_cache.js?v=2"></script>
 <script src="/static/operations_response.js?v=1"></script>
 <script src="/static/pending_actions_audit.js?v=2"></script>
 <script src="/static/report_collaboration.js?v=1"></script>
@@ -438,6 +438,26 @@
   const pendingPhotos=[];
   const PHOTO_CONCURRENCY=1;
   let activePhotoLoads=0;
+  const logoRetries=new WeakMap();
+  function offerLogoRetry(img){
+    const logo=img.parentElement;
+    if(!logo?.matches('.client-logo,.hero-logo,#partnerClientLogo')||!img.isConnected)return null;
+    let state=logoRetries.get(img);
+    if(!state){
+      const button=document.createElement('button'),row=logo.closest('.client-order-row');
+      button.type='button';button.className='client-logo-retry';button.title='Reintentar foto del cliente';
+      button.setAttribute('aria-label',button.title);button.textContent='↻';
+      (row||logo).append(button);
+      state={button,timer:null};logoRetries.set(img,state);
+      button.onclick=()=>{
+        if(button.disabled)return;
+        clearTimeout(state.timer);button.disabled=true;button.textContent='…';
+        img.dataset.photoAttempts='0';img.dataset.freshPhoto='1';delete img.dataset.queued;
+        queuePhoto(img,true);
+      };
+    }
+    state.button.disabled=false;state.button.textContent='↻';return state;
+  }
   function pumpPhotoQueue(){
     while(activePhotoLoads<PHOTO_CONCURRENCY&&pendingPhotos.length){
       const img=pendingPhotos.shift();
@@ -447,19 +467,26 @@
       let timer;
       const finish=usable=>{
         if(completed)return;completed=true;clearTimeout(timer);
-        if(usable){photoHistory.add(img.dataset.photoSrc);img.classList.add('loaded');img.previousElementSibling?.setAttribute('hidden','')}
-        else {img.classList.remove('loaded');img.previousElementSibling?.removeAttribute('hidden');if(Number(img.dataset.photoAttempts||0)<4){img.dataset.photoAttempts=String(Number(img.dataset.photoAttempts||0)+1);delete img.dataset.queued;setTimeout(()=>{if(img.isConnected)queuePhoto(img)},Math.min(10000,2000*2**(Number(img.dataset.photoAttempts)-1)))}else img.remove();}
+        if(usable){photoHistory.add(img.dataset.photoSrc);img.classList.add('loaded');img.previousElementSibling?.setAttribute('hidden','');logoRetries.get(img)?.button.remove();logoRetries.delete(img);}
+        else {img.classList.remove('loaded');img.previousElementSibling?.removeAttribute('hidden');const retry=offerLogoRetry(img);
+          if(Number(img.dataset.photoAttempts||0)<4){
+            img.dataset.photoAttempts=String(Number(img.dataset.photoAttempts||0)+1);
+            const next=setTimeout(()=>{if(img.isConnected){delete img.dataset.queued;if(retry)retry.button.disabled=true;queuePhoto(img)}},Math.min(10000,2000*2**(Number(img.dataset.photoAttempts)-1)));
+            if(retry)retry.timer=next;
+          }else if(!retry)img.remove();
+        }
         activePhotoLoads--;pumpPhotoQueue();
       };
       img.onload=()=>finish(img.naturalWidth>1&&img.naturalHeight>1);
       img.onerror=()=>finish(false);
       timer=setTimeout(()=>{img.removeAttribute('src');finish(false)},11000);
-      photoMemory.get(img.dataset.photoSrc).then(url=>{if(!completed&&img.isConnected)img.src=url;else finish(false);}).catch(()=>finish(false));
+      const fresh=img.dataset.freshPhoto==='1';delete img.dataset.freshPhoto;
+      photoMemory.get(img.dataset.photoSrc,{fresh}).then(url=>{if(!completed&&img.isConnected)img.src=url;else finish(false);}).catch(()=>finish(false));
     }
   }
-  function queuePhoto(img){
+  function queuePhoto(img,priority=false){
     if(!img||img.dataset.queued)return;img.dataset.queued='1';
-    pendingPhotos.push(img);pumpPhotoQueue();
+    if(priority)pendingPhotos.unshift(img);else pendingPhotos.push(img);pumpPhotoQueue();
   }
   const photoObserver='IntersectionObserver' in window?new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){photoObserver.unobserve(entry.target);queuePhoto(entry.target)}}),{rootMargin:'1200px'}):null;
   function hydratePhotos(root=document,immediateLimit=0){root.querySelectorAll('img[data-photo-src]:not([data-queued])').forEach((img,index)=>index<immediateLimit?queuePhoto(img):photoObserver?photoObserver.observe(img):queuePhoto(img));}
