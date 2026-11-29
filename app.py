@@ -6334,6 +6334,7 @@ def api_cotizacion_detalle(qid):
         "ok": True,
         "id": match.get("id") or match.get("folio") or match.get("numero") or match.get("uuid") or str(qid),
         "cliente": canonical_name or match.get("cliente") or "",
+        "sucursal": match.get("sucursal") or datos_cotizacion.get("sucursal") or "",
         "nombre_documento": match.get("nombre_documento") or "",
         "fecha": match.get("fecha") or match.get("created_at") or "",
         "folio": match.get("folio") or match.get("numero") or "",

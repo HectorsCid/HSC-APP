@@ -1,0 +1,11 @@
+#cliente[hidden],#cliente-trigger[hidden]{display:none}
+#cliente-trigger{width:100%;justify-content:space-between;text-align:left;white-space:normal;background:var(--card);color:var(--ink);border-color:var(--brand)}
+#cliente-dialog{width:min(430px,92vw);max-height:80dvh;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink)}
+#cliente-dialog::backdrop{background:#0b192bb3}
+.picker-head{display:flex;align-items:center;justify-content:space-between}
+#cliente-resultados{display:grid;gap:4px;max-height:48dvh;overflow:auto;margin-top:12px}
+#cliente-resultados button{display:flex;align-items:center;gap:.75rem;padding:.55rem;text-align:left;font:inherit;font-weight:550;color:inherit;background:transparent;border:1px solid transparent;border-radius:9px;cursor:pointer}
+#cliente-resultados button:is(:focus-visible,:hover,[aria-pressed=true]){background:color-mix(in srgb,#398cf4 16%,var(--card));border-color:#488dc9}
+.picker-initials{display:grid;place-items:center;flex:none;width:2.2rem;height:2.2rem;border-radius:9px;background:#deecff;color:#174775}
+#cliente-resultados button:nth-child(3n+2) .picker-initials{background:#d6f3ed;color:#125b52}
+#cliente-resultados button:nth-child(3n) .picker-initials{background:#ece5fa;color:#573787}

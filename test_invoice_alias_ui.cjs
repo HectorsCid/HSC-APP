@@ -7,7 +7,7 @@ for (const id of ['aliasFactura','ordenCompra','folioCotizacion','retencionIsr',
   assert.equal((html.match(new RegExp(`id="${id}"`, 'g')) || []).length, 1, `Unique ${id}`);
   assert.ok(top.includes(`id="${id}"`), `${id} remains in the top section`);
 }
-assert.match(top, /label for="aliasFactura">Alias para guardar en Drive/);
+assert.match(top, /label for="aliasFactura">Nombre de la factura/);
 assert.match(top, /id="aliasFactura" maxlength="100"/);
 assert.match(top, /id="cond" type="hidden"/);
 assert.ok(!html.includes('id="additionalOptions"'));

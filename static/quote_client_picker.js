@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const fold = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function sync() {
     trigger.textContent = select.value ? select.value + '  ·  Cambiar cliente' : 'Buscar y elegir cliente';
-    byId('cond-resumen').textContent = ['vigencia','anticipo','tiempo'].map(id => byId(id).value.trim()).filter(Boolean).join(' · ') || 'Sin especificar';
+    if (byId('cond-resumen')) byId('cond-resumen').textContent = ['vigencia','anticipo','tiempo'].map(id => byId(id).value.trim()).filter(Boolean).join(' · ') || 'Sin especificar';
   }
   function render() {
     list.replaceChildren();
@@ -55,5 +55,6 @@ document.addEventListener('DOMContentLoaded', () => {
     buttons[Math.max(0, Math.min(buttons.length-1, i + (event.key === 'ArrowDown' ? 1 : -1)))].focus();
   });
   select.addEventListener('change',sync);
-  for (const id of ['vigencia','anticipo','tiempo']) byId(id).addEventListener('input',sync);
+  select.addEventListener('picker-sync',sync);
+  for (const id of ['vigencia','anticipo','tiempo']) byId(id)?.addEventListener('input',sync);
 });

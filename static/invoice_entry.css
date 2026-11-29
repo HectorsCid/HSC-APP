@@ -1,0 +1,9 @@
+@import url('client_picker.css');
+#quoteOrigin:not([hidden]){display:grid;gap:.22rem;margin:12px 0;padding:.8rem 1rem;border-inline-start:3px solid #3784c8;border-radius:9px;background:var(--card);overflow-wrap:anywhere}
+#quoteOrigin small,#quoteOrigin span{color:var(--muted)}
+.invoice-options{grid-column:1/-1;order:4;border-top:1px solid var(--line);padding-top:.65rem}
+.invoice-options summary{cursor:pointer;color:var(--ink);font-weight:600}
+.invoice-options-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-top:.65rem}
+.invoice-data-grid .invoice-client-row{grid-column:1/-1}
+#cliente-trigger{min-height:42px}
+@media(max-width:560px){#invoiceDataGrid .invoice-client-row{grid-template-columns:minmax(0,1fr) 38px 38px}#invoiceDataGrid .invoice-client-row>div{grid-column:auto}}
