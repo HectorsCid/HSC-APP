@@ -12,9 +12,16 @@
   <script defer src="{{ url_for('static', filename='hsc_inputs.js') }}"></script>
   {% include "_pwa_head.html" %}
 {% include "_billing_surfaces.html" %}
+  <link rel="stylesheet" href="{{ url_for('static',filename='commerce_theme.css',v=1) }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='commerce_nav.css',v=1) }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='services_catalog.css',v=1) }}">
 </head>
-<body><main class="wrap">
-  <div class="top"><div><h1>Artículos y servicios</h1><div class="muted">Tu catálogo rápido para facturación</div></div><div class="actions"><a class="btn" href="/facturacion">← Facturas</a><a class="btn primary" href="/facturas/nueva">Nueva factura</a></div></div>
+<body class="commerce-ui">
+  {% macro catalog_nav() %}{% for href,label in [('/inicio-app','Inicio'),('/facturacion','Facturación'),('/cotizaciones','Cotizaciones'),('/clientes','Clientes'),('/facturas/nueva','Nueva factura')] %}<a class="btn" href="{{ href }}">{{ label }}</a>{% endfor %}{% endmacro %}
+  <div class="layout quote-layout catalog-layout">
+  <aside class="side"><strong class="logo">HSC</strong><nav class="nav" aria-label="Comercial">{{ catalog_nav() }}</nav><nav class="nav exit-nav"><a class="btn" href="/cerrar-sesion">Cerrar sesión</a></nav></aside>
+  <main class="wrap"><div class="mobile-commerce"><details><summary class="btn">☰ Menú</summary><nav>{{ catalog_nav() }}<a class="btn" href="/cerrar-sesion">Cerrar sesión</a></nav></details></div>
+  <div class="top"><h1>Servicios</h1></div>
   <div id="msg" class="msg" role="status"></div>
   <details class="card billing-catalog-editor" id="catalogEditor"><summary id="formTitle">Nuevo artículo o servicio</summary><div class="grid">
     <div><label>Código interno</label><input id="codigo" maxlength="50" placeholder="SERV-MANT-01"></div>
@@ -27,10 +34,10 @@
     <div><label>IVA</label><select id="iva"><option value="0.16">16%</option><option value="0.08">8%</option><option value="0">0%</option></select></div>
     <div><label>Estado</label><select id="activo"><option value="true">Activo</option><option value="false">Inactivo</option></select></div>
   </div><div class="actions" style="margin-top:14px"><button id="guardar" class="btn primary">Guardar</button><button id="cancelar" class="btn" hidden>Cancelar edición</button></div></details>
-  <section class="card"><div class="top"><div><h2 style="margin:0">Catálogo</h2><span id="conteo" class="muted"></span></div><input id="buscar" style="max-width:430px" placeholder="Buscar por código, nombre, categoría o clave SAT..."></div>
+  <section class="card"><div class="top"><div><h2 style="margin:0">Catálogo</h2><span id="conteo" class="muted"></span></div><input id="buscar" type="search" aria-label="Buscar en artículos y servicios" style="max-width:430px" placeholder="Buscar por nombre, código o clave SAT…"></div>
     <div class="table"><table><thead><tr><th>Código</th><th>Nombre / descripción</th><th>Categoría</th><th>Clave SAT</th><th>Unidad</th><th>Precio</th><th>IVA</th><th>Estado</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
   </section>
-</main><script>
+</main></div><script>
 let items=[], editing=''; const $=id=>document.getElementById(id); const money=n=>Number(n||0).toLocaleString('es-MX',{style:'currency',currency:'MXN'}); const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function message(ok,text){$('msg').className='msg show '+(ok?'ok':'err');$('msg').textContent=text}
 async function load(){const r=await fetch('/api/articulos?todos=1');const d=await r.json();if(!r.ok||!d.ok){message(false,d.error||'No se pudo cargar el catálogo');return}items=d.items||[];render()}

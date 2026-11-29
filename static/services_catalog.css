@@ -1,0 +1,28 @@
+.catalog-layout .side .btn{text-align:left}
+.catalog-layout .card{box-shadow:none}
+.catalog-layout h1{font-size:1.6rem}
+.catalog-layout h2{font-size:1.12rem}
+.catalog-layout .primary{background:#1665cb;color:white}
+.catalog-layout .table th{background:var(--table-head);color:var(--ink)}
+.catalog-layout #catalogEditor summary{color:var(--ink)}
+.catalog-layout #catalogEditor[open] summary{margin-bottom:1rem}
+.catalog-layout .msg.show{color:#fff}
+.catalog-layout .grid>div{min-width:0}
+@media(max-width:800px){
+  .catalog-layout .wrap{padding:14px}
+  .catalog-layout .card{padding:14px}
+  .catalog-layout .table{max-height:none;overflow:visible;border:none}
+  .catalog-layout table,.catalog-layout tbody{display:block;min-width:0}
+  .catalog-layout thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  .catalog-layout tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;border-top:1px solid var(--line);padding:12px 0}
+  .catalog-layout td{border:0;padding:0;font-size:.88rem;overflow-wrap:anywhere}
+  .catalog-layout td:nth-child(2){grid-area:1/1;min-width:0}
+  .catalog-layout td:nth-child(6){grid-area:1/2;text-align:right;font-weight:700}
+  .catalog-layout td:first-child{grid-area:2/1}
+  .catalog-layout td:nth-child(8){grid-area:2/2;text-align:right}
+  .catalog-layout td:nth-child(4)::before{content:'SAT: '}
+  .catalog-layout td:nth-child(5)::before{content:'Unidad: '}
+  .catalog-layout td:nth-child(7)::before{content:'IVA: '}
+  .catalog-layout td:last-child{grid-column:1/-1}
+  .catalog-layout td button{min-height:44px}
+}
