@@ -98,6 +98,8 @@
   <section class="card" aria-label="Seleccionar facturas">
     <h3 class="section-title" id="invoiceStepTitle">1 · Elige la factura</h3>
     <div id="invoicePicker">
+    <label for="invoiceSearch">Buscar factura del mes</label>
+    <input id="invoiceSearch" type="search" placeholder="Cliente, RFC o folio" autocomplete="off">
     <p class="pill" id="pickerHint">Selecciona el cliente y elige la factura que te pagaron.</p>
     <div class="row row-2">
       <div><label for="invoiceMonth">Mes de las facturas</label><input id="invoiceMonth" type="month"></div>
@@ -121,7 +123,7 @@
     </div>
     <div id="selectedInvoices"></div>
     <div class="actions payment-options" id="selectionActions" hidden>
-      <button class="btn" id="changeInvoice" type="button">Cambiar factura</button>
+      <button class="btn" id="changeInvoice" type="button" aria-label="Cambiar factura">Cambiar</button>
       <button class="btn" id="enableMultiple" type="button">＋ Agregar otra factura al mismo pago</button>
       <button class="btn" id="cancelInvoiceChoice" type="button" hidden>Volver al pago</button>
     </div>
@@ -251,6 +253,7 @@ const chosenReps = new Set();
 const selectedInvoices = new Map();
 let submissionUncertain = false;
 let candidateInvoices = [];
+let loadedMonth=null;
 let multipleInvoices = false, choosingInvoice = false;
 const money = value => Number(value || 0).toLocaleString('es-MX',{style:'currency',currency:'MXN'});
 $('invoiceMonth').value = new Date().toLocaleDateString('sv-SE').slice(0,7);
@@ -265,12 +268,9 @@ function renderSelected(){
   $('enableMultiple').hidden=choosingInvoice;
   $('cancelInvoiceChoice').hidden=!choosingInvoice;
   $('pickerHint').textContent=multipleInvoices?'Elige otra factura del mismo RFC que corresponda a este mismo pago.':'Selecciona el cliente y elige la factura que te pagaron.';
-  let total = 0, valid = selectedInvoices.size > 0;
   selectedInvoices.forEach(entry=>{
-    total += Number(entry.amount || 0);
-    valid = valid && Number(entry.amount)>0 && Number(entry.amount)<=Number(entry.invoice.remaining_balance);
     const row=document.createElement('div');row.className='balance-note selected-payment';
-    const title=document.createElement('strong');title.textContent=`Factura ${entry.invoice.serie || ''} ${entry.invoice.folio || entry.invoice.uuid}`;
+    const title=document.createElement('strong');title.textContent=`${entry.invoice.customer?.legal_name || entry.invoice.customer?.tax_id || 'Receptor'} · Factura ${entry.invoice.serie || ''}${entry.invoice.folio || entry.invoice.uuid}`;
     const meta=document.createElement('div');meta.className='pill';meta.textContent=`Saldo: ${money(entry.invoice.remaining_balance)} · Parcialidad ${entry.invoice.next_partiality_number || 1}`;
     const label=document.createElement('label');label.textContent=count===1?'Importe recibido':'Importe aplicado a esta factura';
     const input=document.createElement('input');input.type='number';input.min='0.01';input.step='0.01';input.max=entry.invoice.remaining_balance;input.value=entry.amount;
@@ -281,11 +281,11 @@ function renderSelected(){
   });
   $('amount').closest('.row').querySelector('div').style.display=selectedInvoices.size ? 'none' : '';
   $('previous_balance').closest('.row').style.display=selectedInvoices.size ? 'none' : '';
-  $('selectionTotal').textContent=`${selectedInvoices.size} factura(s) · Total del pago: ${money(total)} MXN`;
-  $('btnCrear').disabled=lock || choosingInvoice || submissionUncertain || !valid || (replacementIds.length>1 && !$('samePayment').checked);
+  refreshTotal();
 }
-$('changeInvoice').onclick=()=>{if(lock||replacementId||selectedInvoices.size!==1)return;multipleInvoices=false;choosingInvoice=true;renderSelected();renderCandidates();};
-$('enableMultiple').onclick=()=>{if(lock||replacementId||!selectedInvoices.size)return;multipleInvoices=true;choosingInvoice=true;renderSelected();renderCandidates();};
+function showPicker(multiple){multipleInvoices=multiple;choosingInvoice=true;$('invoiceSearch').value='';renderSelected();renderCandidates();if(loadedMonth!==$('invoiceMonth').value)$('loadPending').onclick();}
+$('changeInvoice').onclick=()=>{if(lock||replacementId||selectedInvoices.size!==1)return;showPicker(false);};
+$('enableMultiple').onclick=()=>{if(lock||replacementId||!selectedInvoices.size)return;showPicker(true);};
 $('cancelInvoiceChoice').onclick=()=>{if(lock)return;multipleInvoices=selectedInvoices.size>1;choosingInvoice=false;renderSelected();renderCandidates();};
 function acceptInvoice(inv){
   const other=selectedInvoices.values().next().value?.invoice;
@@ -297,13 +297,18 @@ function acceptInvoice(inv){
   $('invoiceClient').value=inv.customer.tax_id;
   choosingInvoice=false;
 }
+function applicable(entry){
+  const value=Number(entry.amount),cents=Math.round(value*100);
+  return Number.isSafeInteger(cents)&&cents>0&&Math.abs(value*100-cents)<1e-7&&cents<=Math.round(Number(entry.invoice.remaining_balance)*100);
+}
+function afterPayment(entry){return (Math.round(Number(entry.invoice.remaining_balance)*100)-Math.round(Number(entry.amount)*100))/100;}
 function refreshTotal(){
   let total=0,valid=selectedInvoices.size>0;
-  selectedInvoices.forEach(entry=>{const amount=Number(entry.amount);total+=amount || 0;valid=valid && Number.isFinite(amount) && amount>0 && amount<=Number(entry.invoice.remaining_balance);
+  selectedInvoices.forEach(entry=>{const amount=Number(entry.amount);total+=amount || 0;valid=valid && applicable(entry);
     const el=Array.from($('selectedInvoices').querySelectorAll('[data-remaining]')).find(el=>el.dataset.remaining===entry.invoice.id);
-    if(el)el.textContent=`Saldo después del pago: ${money(entry.invoice.remaining_balance-amount)}`;
+    if(el)el.textContent=applicable(entry)?`Saldo después del pago: ${money(afterPayment(entry))}`:'Revisa el importe: usa hasta dos decimales y no excedas el saldo.';
   });
-  $('selectionTotal').textContent=`${selectedInvoices.size} factura(s) · Total del pago: ${money(total)} MXN`;
+  $('selectionTotal').textContent=valid?`Total del pago: ${money(total)} MXN · Saldo restante de las facturas seleccionadas: ${money(Array.from(selectedInvoices.values()).reduce((s,v)=>s+afterPayment(v),0))}`:'Selecciona una factura e indica un importe válido para revisar el pago.';
   $('btnCrear').disabled=lock || choosingInvoice || submissionUncertain || !valid || (replacementIds.length>1 && !$('samePayment').checked);
 }
 async function selectInvoice(id){
@@ -318,18 +323,23 @@ async function selectInvoice(id){
 }
 function renderCandidates(){
   const host=$('candidateList');host.replaceChildren();const rfc=$('invoiceClient').value;
-  const rows=candidateInvoices.filter(inv=>inv.customer_tax_id===rfc);
-  if(!rfc)return;
+  const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const q=fold($('invoiceSearch').value.trim());
+  const rows=candidateInvoices.filter(inv=>(!rfc||inv.customer_tax_id===rfc)&&fold([inv.customer_name,inv.customer_tax_id,inv.serie,inv.folio,inv.uuid].join(' ')).includes(q));
+  if(!rfc&&!q){$('candidateStatus').textContent=candidateInvoices.length?'Busca por cliente o folio, o elige un cliente.':'No hay facturas pendientes en este mes.';return;}
   rows.forEach(inv=>{const button=document.createElement('button');button.type='button';button.className='btn';button.style.margin='5px';button.disabled=selectedInvoices.has(inv.id);button.textContent=`${selectedInvoices.has(inv.id)?'✓':'＋'} Factura ${inv.folio || inv.uuid} · ${money(inv.remaining_balance)}`;button.onclick=()=>selectInvoice(inv.id);host.append(button);});
-  $('candidateStatus').textContent=rows.length?`${rows.length} factura(s) pendiente(s) en este mes.`:'No hay facturas PPD pendientes para este cliente en el mes seleccionado.';
+  if(!rfc)Array.from(host.children).forEach((b,i)=>b.textContent=rows[i].customer_name+' · '+b.textContent);
+  $('candidateStatus').textContent=rows.length?`${rows.length} factura(s) pendiente(s) en este mes.`:'Sin coincidencias en el mes seleccionado.';
 }
+$('invoiceSearch').oninput=renderCandidates;
 $('invoiceClient').onchange=renderCandidates;
 $('loadPending').onclick=async()=>{
   if(lock)return;lock=true;$('loadPending').disabled=true;$('btnCrear').disabled=true;$('candidateStatus').textContent='Consultando facturas…';
   const month=$('invoiceMonth').value;
-  candidateInvoices=[];$('candidateList').replaceChildren();
+  loadedMonth=null;candidateInvoices=[];$('candidateList').replaceChildren();
   try{const response=await fetch(`/api/facturas/list?month=${encodeURIComponent(month)}`);const result=await response.json();if(!response.ok || !result.ok)throw new Error(errorText(result.error));
     candidateInvoices=(result.data || []).filter(inv=>inv.type==='I' && inv.customer_tax_id && inv.payment_method==='PPD' && inv.remaining_balance>0 && !['canceled','pending'].includes(inv.cancellation_status));
+    loadedMonth=month;
     const previous=$('invoiceClient').value || cachedInvoice?.customer?.tax_id || '';const clients=new Map(candidateInvoices.map(inv=>[inv.customer_tax_id,inv.customer_name]));
     $('invoiceClient').replaceChildren(new Option('Selecciona un cliente',''));clients.forEach((name,rfc)=>$('invoiceClient').add(new Option(`${name} · ${rfc}`,rfc)));$('invoiceClient').value=previous;
     $('candidateStatus').textContent=candidateInvoices.length?'Selecciona el cliente para ver sus facturas.':'No hay facturas pendientes en este mes.';renderCandidates();
@@ -428,13 +438,14 @@ $('btnCrear').onclick = async () => {
   const rf = $('reference').value.trim(); if(rf) body.reference = rf;
   if(selectedInvoices.size){
     body.documents=Array.from(selectedInvoices.values(),entry=>({invoice_id:entry.invoice.id,amount:Number(entry.amount)}));
-    if(body.documents.some(doc=>!Number.isFinite(doc.amount) || doc.amount<=0)){msg(false,'Revisa el importe aplicado a cada factura.');return;}
+    if(!Array.from(selectedInvoices.values()).every(applicable)){msg(false,'Revisa el importe aplicado a cada factura.');return;}
 
   }
 
   const reviewCount=body.documents?.length || 1;
   const reviewAmount=body.documents ? body.documents.reduce((sum,doc)=>sum+doc.amount,0) : body.amount;
-  if(!await quoteConfirm(`Se timbrará un ${replacementId?'complemento sustituto':'complemento de pago'} para ${reviewCount} factura(s) por ${money(reviewAmount)}. Revisa el importe antes de confirmar.`, 'Confirmar timbrado'))return;
+  const breakdown=Array.from(selectedInvoices.values(),v=>`Factura ${v.invoice.serie||''}${v.invoice.folio||v.invoice.uuid}: aplicar ${money(v.amount)} · queda ${money(afterPayment(v))}`).join('\n');
+  if(!await quoteConfirm(`${cachedInvoice.customer?.legal_name||cachedInvoice.customer?.tax_id||'Receptor'}\n${breakdown}\nSe timbrará un ${replacementId?'complemento sustituto':'complemento de pago'} para ${reviewCount} factura(s) por ${money(reviewAmount)}.`, 'Confirmar timbrado'))return;
   // antirrebote UI
   const btn = $('btnCrear');
   $('amount').classList.remove('invalid');
