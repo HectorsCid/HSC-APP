@@ -28,6 +28,9 @@
       function addPolicy(n){const p=document.createElement('input');p.maxLength=100;p.placeholder='Nombre de la póliza';p.setAttribute('list','existingPolicies');p.value=n;policies.append(p);return p;}
       for(const n of saved.policies||[])addPolicy(n);
       box.querySelector('button').onclick=()=>addPolicy('').focus();
+      if(field.value && field.value===new URLSearchParams(location.search).get('lote')){
+        box.open=true;requestAnimationFrame(()=>box.scrollIntoView({block:'center'}));
+      }
     }
     rows().forEach(f=>setup(f.closest('.branch-row')));
     const clear=()=>{error.hidden=true;rows().forEach(input=>input.setCustomValidity(''));empty.hidden=rows().length>0;};

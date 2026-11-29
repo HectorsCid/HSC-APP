@@ -6591,7 +6591,23 @@ def ui_clientes():
         except Exception:
             app.logger.exception('Consulta de historial comercial no disponible')
             warning = 'No se pudo consultar el historial. Vuelve a intentarlo.'
-    return render_template("clientes_inicio.html", directory=directory,branches=branches,
+    summaries = {}
+    if branch and client and settings.get('policies') and client.get('rfc'):
+        from billing_policies import contract_rules, annual_contract
+        billing_key = client.get('id_cliente') or 'fiscal-'+client['rfc'].upper()
+        try:
+            for policy in settings['policies']:
+                cfg = contract_rules(billing_key,policy)
+                if cfg.get('review'):
+                    summaries[policy] = 'Reglas pendientes de revisar'
+                    continue
+                oc = {'year':'OC anual','month':'OC mensual','invoice':'OC por factura'}.get(cfg.get('scope'),'Sin OC')
+                signature = 'Solicitud de firma automática' if annual_contract(billing_key,policy) else ('Requiere firma' if cfg.get('signed') else 'Sin firma')
+                delivery = 'Envío final automático' if policy in (cfg.get('automatic') or []) else 'Envío final manual'
+                summaries[policy] = ' · '.join([oc,signature,delivery])
+        except Exception:
+            app.logger.warning('Resumen de reglas no disponible',exc_info=True)
+    return render_template("clientes_inicio.html", directory=directory,branches=branches,summaries=summaries,
                            name=name,client=client,branch=branch,settings=settings,people=people,
                            history=history,documents=documents,warning=warning)
 

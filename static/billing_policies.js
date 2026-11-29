@@ -47,7 +47,8 @@ window.HscPolicies=(()=>{
         if(matches.length!==1||matches[0].branch!==contract.branch)throw Error('Esta póliza ya no está configurada en ese lote. Regresa a Clientes para elegirla.');
         selected=contract.name;
       }
-      model=d;render();}
+      model=d;render();
+      if(contract?.rules)detail.querySelector('#sheet-rules')?.showModal();}
     catch(err){if(n===seq)text(detail,err.message);}
   }
   const field=(label,name,value='',type='text')=>`<label>${label}<input class="cm-input" type="${type}" name="${name}" value="${e(value)}"></label>`;
@@ -101,7 +102,7 @@ window.HscPolicies=(()=>{
     detail.innerHTML=`${names.length>1?'<button class="btn" id="choosePolicy">← Elegir otra póliza</button>':''}<p>${e(c.name)} · ${e(branch(selected))}</p>
       <div class="panel-head"><h2>${e(selected)}</h2><label>Año <select id="policyYear">${years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')}</select></label></div>
       <div class="policy-actions">${actions.map(([id,label,state,icon])=>`<button type="button" data-sheet="${id}" aria-haspopup="dialog"><span aria-hidden="true">${icon}</span><strong>${label}</strong><small>${e(state)}</small></button>`).join('')}</div>
-      ${yearly?`${panel('order')}<p>${e(year)} · ${e(contract.orders?.[year]||'Sin OC cargada')}</p><form id="annualOrder"><label>Año de servicio <input type="number" name="year" min="2000" max="2099" required value="${e(year)}"></label><label>Orden de compra (PDF)<input type="file" required name="file" accept="application/pdf"></label><button class="btn">Guardar OC anual</button></form></dialog>`:''}
+      ${yearly?`${panel('order')}<p>${e(year)} · ${e(contract.orders?.[year]||'Sin OC cargada')}</p>${contract.orders?.[year]?`<a class="btn" target="_blank" rel="noopener" href="${path()}/oc-anual?policy=${enc(selected)}&amp;year=${enc(year)}">Ver OC</a>`:''}<form id="annualOrder"><label>Año de servicio <input type="number" name="year" min="2000" max="2099" required value="${e(year)}"></label><label>Orden de compra (PDF)<input type="file" required name="file" accept="application/pdf"></label><button class="btn">Guardar OC anual</button></form></dialog>`:''}
       <h3>Meses de servicio</h3>
       <p class="${gaps.length?'policy-gap':''}">${gaps.length?'Sin factura vinculada: '+gaps.join(', '):'Sin meses pendientes en el periodo revisado.'}</p>
       <small>Seguimiento desde ${e(first)}${periods.length?' (primer mes vinculado)':' (mes actual; aún sin historial)'} hasta el mes actual.</small>
@@ -109,7 +110,8 @@ window.HscPolicies=(()=>{
       ${contract?`${panel('rules')}<form id="policyRules" class="schedule-form-grid">
       ${r.review?`<p class="wide">Antes se configuraba por cliente: OC ${model.rules.oc?'requerida':'opcional'}, firma ${model.rules.signed?'requerida':'opcional'}, destinatario: ${e(model.rules.email||'sin configurar')}. Confirma aquí lo que aplica únicamente a esta póliza.</p>`:''}
       <label>Orden de compra<select name="scope" ${annual?'disabled':''}>${Object.entries({none:'No requerida',invoice:'Por factura',month:'Por mes de servicio',year:'Por año de servicio'}).map(([v,t])=>`<option value="${v}" ${v===(r.scope||'none')?'selected':''}>${t}</option>`).join('')}</select></label>
-      ${annual?'<strong>Firma automática · entrega final manual</strong>':check('Requiere factura firmada','signed',r.signed)}
+      ${yearly?`<button type="button" class="btn" data-config-order>OC ${e(year)} · ${contract.orders?.[year]?'Ver o reemplazar':'Adjuntar PDF'}</button>`:''}
+      ${annual?'<strong>Solicitud de firma automática · entrega final manual</strong>':check('Requiere factura firmada','signed',r.signed)}
       ${field('Firmante · recibe el PDF de nuevas facturas programadas','signer',r.signer||annual?.signature.signer,'email')}
       ${field('Destinatario final','email',r.email)}${annual?'':field('CC','cc',r.cc)}
       ${annual?'':field('Asunto','subject',r.subject||'Factura {folio} · {poliza} · {periodo}')}
@@ -134,6 +136,7 @@ window.HscPolicies=(()=>{
     }
     const choose=detail.querySelector('#choosePolicy');if(choose)choose.onclick=()=>{selected='';year='';render();};
     const report=detail.querySelector('form[action]');
+    detail.querySelectorAll('[data-config-order]').forEach(b=>b.onclick=()=>{detail.querySelector('#sheet-rules').close();detail.querySelector('#sheet-order').showModal();});
     detail.querySelectorAll('[data-sheet]').forEach(b=>b.onclick=()=>detail.querySelector('#sheet-'+b.dataset.sheet).showModal());
     detail.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
     report.onsubmit=async ev=>{
@@ -237,5 +240,5 @@ window.HscPolicies=(()=>{
     }catch(err){if(n===composer&&mail.open)text(mail.querySelector('[role=status]'),err.message);}
   }
   document.querySelector('#policyReload').onclick=()=>show(true);
-  return {show,requestContract(id,branch,name){requested={id,branch,name};}};
+  return {show,requestContract(id,branch,name,rules=false){requested={id,branch,name,rules};}};
 })();

@@ -1,8 +1,3 @@
-.layout .side {background:#10294a;color:#f3f8ff}
-.side .logo {color:#fff}
-.side .nav .btn {background:transparent;border-color:transparent;color:#e1ebf6;font-weight:600}
-.side .nav .btn:hover {background:#234466}
-.side .nav .btn-primary {background:#1665cb;color:white}
 .layout .tab:not(.active) {background:transparent;border-color:transparent;color:var(--muted)}
 .layout .tab.active {background:var(--brand-soft);color:var(--ink);border-color:var(--line)}
 #panelEmitidas {font-family:system-ui,sans-serif}

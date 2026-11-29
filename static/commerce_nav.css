@@ -1,0 +1,20 @@
+/* Shared navigation surface: Billing and Quotes. */
+.layout .side {background:#10294a;color:#f3f8ff}
+.side .logo {color:#fff}
+.side .nav .btn {background:transparent;border-color:transparent;color:#e1ebf6;font-weight:600}
+.side .nav .btn:hover {background:#234466}
+.side .nav .btn-primary {background:#1665cb;color:white}
+.quote-layout{display:grid;grid-template-columns:218px minmax(0,1fr);min-height:100vh}
+.quote-layout .wrap{margin:0;width:100%;min-width:0;box-sizing:border-box}
+.quote-layout .side{padding:22px 14px;display:flex;flex-direction:column;gap:20px;align-self:start;position:sticky;top:0;min-height:100dvh;box-sizing:border-box}
+.quote-layout .logo{font-size:1.35rem;font-weight:750;margin:0 10px}
+.quote-layout .nav{display:grid;gap:6px}
+.quote-layout .nav .btn{justify-content:flex-start;padding:11px 12px}
+.quote-layout .exit-nav{margin-top:auto}
+.mobile-commerce{display:none}
+@media(max-width:800px){
+ .quote-layout{display:block}.quote-layout .side{display:none}
+ .mobile-commerce{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+ .mobile-commerce details{position:relative}.mobile-commerce summary{cursor:pointer}
+ .mobile-commerce nav{position:absolute;z-index:5;top:100%;margin-top:4px;min-width:160px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;display:grid;gap:4px}
+}

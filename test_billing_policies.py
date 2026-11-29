@@ -145,6 +145,10 @@ class PolicyFlow(unittest.TestCase):
         self.assertEqual(order("2027").status_code,200)
         self.assertFalse(policies.packet("v","doc")[0]["oc"])
         self.assertEqual(order("2026").status_code,200)
+        preview=self.http.get(root+"/oc-anual",query_string={"policy":p["name"],"year":"2026"})
+        self.assertEqual((preview.status_code,preview.data),(200,b"%PDF-2026"))
+        self.assertEqual(self.http.get(root+"/oc-anual",query_string={"policy":p["name"],"year":"2025"}).status_code,404)
+        self.assertEqual(self.http.get(root+"/oc-anual",query_string={"policy":"Otra","year":"2026"}).status_code,400)
         def send():
             return self.http.post(root+"/doc/expediente",json={"token":policies.packet("v","doc")[0]["token"]})
         self.assertEqual(send().status_code,400)

@@ -245,7 +245,8 @@
   }
 </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='billing_balance_layout.css', v='2') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='billing_issued.css', v='1') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='billing_issued.css', v='2') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='commerce_nav.css', v='1') }}">
 <script src="/static/quick_payment.js?v=2"></script>
 <style>
   #issuedPendingList .actions{flex-wrap:wrap;justify-content:flex-end}
@@ -1343,10 +1344,10 @@ if(arrivalParams.get('complemento') === '1' && arrivalParams.get('enviar_complem
     rfc:arrivalParams.get('rfc') || '', email:''});
 }
 </script>
-<script src="/static/billing_policies.js?v=11"></script>
+<script src="/static/billing_policies.js?v=12"></script>
 <script>
 if(arrivalParams.get('tab')==='polizas' && arrivalParams.get('clave') && arrivalParams.get('poliza')){
-  HscPolicies.requestContract(arrivalParams.get('clave'),arrivalParams.get('lote'),arrivalParams.get('poliza'));
+  HscPolicies.requestContract(arrivalParams.get('clave'),arrivalParams.get('lote'),arrivalParams.get('poliza'),arrivalParams.get('vista')==='reglas');
   document.getElementById('tabPolizas').click();
 }
 </script>

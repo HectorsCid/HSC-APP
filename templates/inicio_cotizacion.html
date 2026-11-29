@@ -127,10 +127,16 @@
 <link rel="stylesheet" href="/static/scheduled_email.css?v=2">
 <script src="/static/scheduled_email.js?v=5"></script>
 {% include "_quote_surfaces.html" %}
+<link rel="stylesheet" href="{{ url_for('static', filename='commerce_nav.css', v='1') }}">
 </head>
 <body class="commerce-ui">
   {% include "_commerce_icons.html" %}
-  <div class="wrap">
+  {% macro quote_nav() %}{% for route,icon,label in [('/inicio-app','home','Inicio'),('/clientes','user','Clientes'),('/facturacion','file','Facturación')] %}<a class="btn" href="{{ route }}"><svg class="line-icon" aria-hidden="true"><use href="#c-{{ icon }}"/></svg>{{ label }}</a>{% endfor %}{% endmacro %}
+  {% macro new_quote(style) %}<a class="btn {{ style }}" href="{{ url_for('nueva_cotizacion') }}"><svg class="line-icon" aria-hidden="true"><use href="#c-plus"/></svg>Nueva cotización</a>{% endmacro %}
+  <div class="layout quote-layout">
+  <aside class="side"><strong class="logo">HSC</strong><nav class="nav" aria-label="Comercial">{{ new_quote('btn-primary') }}{{ quote_nav() }}</nav><nav class="nav exit-nav"><a class="btn" href="/cerrar-sesion">Cerrar sesión</a></nav></aside>
+  <main class="wrap">
+    <div class="mobile-commerce"><details><summary class="btn">☰ Menú</summary><nav>{{ quote_nav() }}<a class="btn" href="/cerrar-sesion">Cerrar sesión</a></nav></details>{{ new_quote('btn-accent') }}</div>
     <div class="top">
       <div>
         <div class="title">Cotizaciones</div>
@@ -141,15 +147,6 @@
           <span class="theme-track" aria-hidden="true"><span class="theme-knob"></span></span>
           <span class="theme-text" id="theme-label">Modo</span>
         </button>
-        <a class="btn" href="/inicio-app"><svg class="line-icon" aria-hidden="true"><use href="#c-home"/></svg>Inicio</a>
-        <a class="btn" href="/facturacion"><svg class="line-icon" aria-hidden="true"><use href="#c-file"/></svg>Facturas</a>
-        <a class="btn" href="/cerrar-sesion"><svg class="line-icon" aria-hidden="true"><use href="#c-exit"/></svg>Salir</a>
-        <a class="btn" href="/clientes"><svg class="line-icon" aria-hidden="true"><use href="#c-user"/></svg>Clientes</a>
-        <a
-          id="lnkNueva"
-          class="btn btn-accent"
-          href="{{ url_for('nueva_cotizacion') }}"
-        ><svg class="line-icon" aria-hidden="true"><use href="#c-plus"/></svg>Nueva cotización</a>
       </div>
     </div>
 
@@ -183,7 +180,7 @@
         </table>
       </div>
     </div>
-  </div>
+  </main></div>
 
   <div id="quoteDocs" class="mail-backdrop" aria-modal="true" role="dialog">
     <div class="mail-card" role="document">

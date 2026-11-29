@@ -62,6 +62,21 @@ def annual_order(key):
     return jsonify(ok=True)
 
 
+@bp.get("/<key>/oc-anual")
+def view_annual_order(key):
+    name=request.args.get("policy","")
+    year=request.args.get("year","")
+    assigned_policy(key,client(key)["rfc"],name)
+    if not re.fullmatch(r"20[0-9]{2}",year) or contract_rules(key,name).get("scope")!="year":
+        raise PolicyError("Selecciona la póliza y el año de servicio.")
+    rows=sql("SELECT content FROM billing_policy_orders WHERE client_id=? AND policy=? AND period=?",(key,name,year))
+    if not rows:
+        return jsonify(ok=False,error="No hay OC para ese año."),404
+    return Response(bytes(rows[0][0]),mimetype="application/pdf",headers={
+        "Cache-Control":"private, no-store","Content-Disposition":f'inline; filename="OC-{year}.pdf"',
+        "X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox"})
+
+
 @bp.errorhandler(PolicyError)
 def invalid(exc):
     return jsonify(ok=False, error=str(exc)), 400

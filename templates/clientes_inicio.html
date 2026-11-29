@@ -141,10 +141,15 @@
         {% endfor %}
         {% else %}
         <form action="{{ url_for('cotizar_desde_ficha') }}" method="post"><input type="hidden" name="cliente" value="{{ name }}"><input type="hidden" name="sucursal" value="{{ branch }}"><button class="btn btn-primary">+ Nueva cotización</button></form>
-        <div class="group-head"><h2>{{ 'Contactos del lote' if branch else 'Contactos' }}</h2><a href="{{ edit }}#sucursales">Configurar</a></div>
+        {% set lot_edit=url_for('editar_cliente',cliente=name,lote=branch)+'#sucursales' if branch else edit+'#contactList' %}
+        <div class="group-head"><h2>{{ 'Contactos para cotizar' if branch else 'Contactos' }}</h2><a href="{{ lot_edit }}">Asignar contacto</a></div>
         {% for p in people %}<div class="detail-row"><strong>{{ p.nombre }}</strong>{% if p.correo %}<small>{{ p.correo }}</small>{% endif %}</div>{% else %}<p class="muted">Sin contactos asignados.</p>{% endfor %}
-        <h2>Pólizas</h2>
-        {% for p in settings.get('policies',[]) %}{% if client.id_cliente %}<a class="lot-row" href="/facturacion?{{ dict(tab='polizas',cliente=name,clave=client.id_cliente,lote=branch,poliza=p)|urlencode }}">{{ p }} <span>›</span></a>{% else %}<div class="detail-row">{{ p }}</div>{% endif %}{% else %}<p class="muted">Sin pólizas configuradas.</p>{% endfor %}
+        <div class="group-head"><h2>{{ 'Pólizas del lote' if branch else 'Pólizas' }}</h2>{% if branch %}<a href="{{ lot_edit }}">Administrar</a>{% endif %}</div>
+        {% set billing_key=client.id_cliente or ('fiscal-'+client.rfc|upper if client.rfc else '') %}
+        {% for p in settings.get('policies',[]) %}{% if billing_key %}
+        {% set policy_url='/facturacion?'+dict(tab='polizas',cliente=name,clave=billing_key,lote=branch,poliza=p)|urlencode %}
+        <div class="lot-row"><div><a href="{{ policy_url }}"><strong>{{ p }}</strong></a>{% if summaries.get(p) %}<br><small>{{ summaries[p] }}</small>{% endif %}</div><span><a class="btn" href="{{ policy_url }}&amp;vista=reglas">Configurar</a></span></div>
+        {% else %}<div class="detail-row">{{ p }}</div>{% endif %}{% else %}<p class="muted">Sin pólizas configuradas.</p>{% endfor %}
         {% for key,title in [('cotizaciones','Cotizaciones'),('facturas','Facturas')] %}
         <a class="lot-row" href="{{ url_for('ui_clientes',cliente=name,lote=branch,ver=key) }}#historial">{{ title }} {{ 'del lote' if branch else 'del cliente' }} <span>›</span></a>
         {% endfor %}
