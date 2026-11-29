@@ -82,6 +82,31 @@ class PaymentTests(unittest.TestCase):
         self.assertEqual(self.read()['due_cents'],25000)
         self.assertEqual(self.store.snapshot()['expenses'][0]['status'],'Pendiente')
 
+    def test_combined_payment_retry_undo_and_stale_balance(self):
+        day=date(2026,9,20)
+        self.salary_on()
+        self.expense('gas','2026-09-18',400)
+        r=pay.listing(self.store,day)[0]
+        body=dict(action='settle',balance_token=r['balance_token'],expected_revision=r['revision'],
+                  mutation_id='combined-0001',amount='2400',paid_on=day.isoformat())
+        self.expense('gas2','2026-09-18',25)
+        with self.assertRaises(pay.Conflict):
+            pay.mutate(self.store,'T1',body,'owner',day)
+        body.update(balance_token=pay.listing(self.store,day)[0]['balance_token'],amount='2425')
+        pay.mutate(self.store,'T1',body,'owner',day)
+        self.assertTrue(pay.mutate(self.store,'T1',body,'owner',day)['duplicate'])
+        self.assertEqual(self.read()['due_cents'],0)
+        pay.mutate(self.store,'T1',dict(action='undo_settlement',mutation_id='reverse-0001',expected_revision=2,settlement_id=body['mutation_id']),'owner',day)
+        self.assertTrue(pay.history(self.store)[0]['undone'])
+        self.assertEqual(self.read()['due_cents'],242500)
+        body.update(expected_revision=3,mutation_id='partial-0001',amount='2001')
+        with self.assertRaises(ValueError):
+            pay.mutate(self.store,'T1',body,'owner',day)
+        self.assertEqual(self.read()['due_cents'],242500)
+        body.update(amount='125')
+        pay.mutate(self.store,'T1',body,'owner',day)
+        self.assertEqual(self.read()['due_cents'],230000)
+
     def test_same_mutation_different_amount_or_actor_rejected(self):
         self.salary_on()
         pay.mutate(self.store,'T1',self.payment,'owner',date(2026,9,20))

@@ -139,9 +139,34 @@ def listing(store, day=None):
     # current payments dashboard. Outstanding debt must remain visible.
     rows = [row for row in rows if row['id'] in people or row['due_cents'] > 0]
     for row in rows:
+        row['balance_token'] = _balance_token(row)
         row.pop('weeks')
         row.pop('plans')
     return sorted(rows, key=lambda r: (-r['due_cents'], r['name'].casefold(), r['id']))
+
+
+def _balance_token(account):
+    items = [(w['start'], w['salary_due_cents'], sorted((e['id'], e['amount_cents'], e['status'], e['date'])
+             for e in w['expenses'] if e['reimbursable'] and e['status'] not in ('Rechazado','Liquidado','Reembolsado')))
+             for w in account['weeks']]
+    return hashlib.sha256(json.dumps(items).encode()).hexdigest()
+
+
+def history(store):
+    store.initialize()
+    with store.connection() as conn:
+        rows = []
+        undone = set()
+        for ident, uid, raw in conn.execute('SELECT id,user_id,payload_json FROM operations_pay_changes').fetchall():
+            event = json.loads(raw)
+            if 'settlement' in event:
+                s = event['settlement']
+                rows.append(dict(id=ident,user_id=uid,name=s['name'],paid_on=s['paid_on'],amount_cents=s['amount_cents'],created_at=event['at']))
+            if event['body']['action'] == 'undo_settlement':
+                undone.add(event['body']['settlement_id'])
+        for r in rows:
+            r['undone'] = r['id'] in undone
+        return sorted(rows,key=lambda r:(r['paid_on'],r['created_at']),reverse=True)
 
 
 def detail(store, user_id, day=None, offset=0):
@@ -203,6 +228,49 @@ def mutate(store, user_id, body, actor, day=None):
                 plans = [plan for plan in plans if plan['effective_week'] != effective.isoformat()]
             plans.append(dict(effective_week=effective.isoformat(), amount_cents=amount, actor=actor, at=audit['at']))
             plans.sort(key=lambda plan: plan['effective_week'])
+        elif action == 'settle':
+            if suffix:
+                conn.execute(f'SELECT id FROM operations_expenses WHERE user_id={p} ORDER BY id FOR UPDATE',(user_id,)).fetchall()
+            before = _calculate(user_id, _read(store, conn), day)
+            if body.get('balance_token') != _balance_token(before):
+                raise Conflict('Cambió el saldo. Actualiza y revisa el importe antes de pagar.')
+            paid = iso_date(body.get('paid_on'))
+            left = amount = cents(body.get('amount'))
+            if not 0 < amount <= before['due_cents'] or paid > day:
+                raise ValueError('Revisa el importe y la fecha del pago.')
+            s = audit['settlement'] = dict(name=before['name'],amount_cents=amount,paid_on=paid.isoformat(),salary=[],expenses=[],stamp=audit['at'])
+            for w in reversed(before['weeks']):
+                part = min(left,w['salary_due_cents'])
+                if part and w['end'] <= s['paid_on']:
+                    ident = mutation + ':' + w['start']
+                    payment = dict(id=ident,user_id=user_id,week_start=w['start'],amount_cents=part,paid_on=s['paid_on'],note='Pago conjunto',actor=actor,created_at=audit['at'],settlement_id=mutation)
+                    conn.execute(f'INSERT INTO operations_salary_payments(id,user_id,week_start,amount_cents,payload_json) VALUES ({p},{p},{p},{p},{p})',(ident,user_id,w['start'],part,json.dumps(payment)))
+                    s['salary'].append(ident)
+                    left -= part
+                for e in reversed(w['expenses']):
+                    if e['date'] > s['paid_on'] or not e['reimbursable'] or e['status'] in ('Liquidado','Reembolsado','Rechazado') or not 0 < e['amount_cents'] <= left:
+                        continue
+                    conn.execute(f"UPDATE operations_expenses SET status='Liquidado',updated_at={p} WHERE id={p}",(audit['at'],e['id']))
+                    s['expenses'].append([e['id'],e['status']])
+                    left -= e['amount_cents']
+            if left:
+                raise ValueError('El importe no coincide con el saldo disponible en esa fecha. Los gastos se pagan completos; el sueldo admite pagos parciales.')
+        elif action == 'undo_settlement':
+            target = _text(body.get('settlement_id'),100)
+            found = conn.execute(f'SELECT payload_json FROM operations_pay_changes WHERE user_id={p} AND id={p}',(user_id,target)).fetchone()
+            s = json.loads(found[0]).get('settlement') if found else None
+            if not s:
+                raise ValueError('No se encontró ese pago conjunto.')
+            for ident in s['salary']:
+                raw = conn.execute(f'SELECT payload_json FROM operations_salary_payments WHERE id={p}',(ident,)).fetchone()
+                payment = json.loads(raw[0])
+                if payment.get('voided_at'):
+                    raise Conflict('Este pago ya fue corregido.')
+                payment.update(voided_at=audit['at'],voided_by=actor,void_reason='Pago conjunto deshecho')
+                conn.execute(f'UPDATE operations_salary_payments SET payload_json={p} WHERE id={p}',(json.dumps(payment),ident))
+            for ident, status in s['expenses']:
+                if conn.execute(f"UPDATE operations_expenses SET status={p},updated_at={p} WHERE id={p} AND user_id={p} AND status='Liquidado' AND updated_at={p}",(status,audit['at'],ident,user_id,s['stamp'])).rowcount != 1:
+                    raise Conflict('Un gasto cambió después del pago. No se deshizo ningún movimiento.')
         elif action == 'payment':
             before = _calculate(user_id, _read(store, conn), day)
             key = iso_date(body.get('week_start')).isoformat()
@@ -222,6 +290,8 @@ def mutate(store, user_id, body, actor, day=None):
             if not payment_row:
                 raise LookupError('No se encontró el pago.')
             payment = json.loads(payment_row[0])
+            if payment.get('settlement_id'):
+                raise ValueError('Deshaz el pago completo desde el historial de pagos conjuntos.')
             reason = _text(body.get('reason', ''))
             if payment.get('voided_at') or not reason:
                 raise ValueError('El pago ya está anulado o falta el motivo de corrección.')

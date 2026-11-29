@@ -36,7 +36,7 @@ def create_payment_blueprint(store, forbidden):
 
     @bp.get('/api/operaciones/payments')
     def index():
-        return jsonify(ok=True, accounts=payments.listing(store))
+        return jsonify(ok=True, accounts=payments.listing(store), history=payments.history(store))
 
     @bp.get('/api/operaciones/payments/<user_id>')
     def detail(user_id):

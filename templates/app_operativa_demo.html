@@ -391,7 +391,7 @@
 <style>.fault-attention-slot{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px;min-width:0}.fault-attention-slot img{width:100%;height:140px;object-fit:cover;border-radius:8px}.fault-attention-slot label{font-size:.8rem;text-align:center}#faultAttentionHistory article{display:block;margin:12px 0}#faultAttentionHistory small{display:block;margin:6px 0;color:var(--muted)}#faultAttentionHistory p{margin:8px 0}#faultAttentionMessage{margin-top:10px;white-space:pre-wrap}</style>
 <script src="/static/operations_fault_attention.js?v=1"></script>
 <script src="/static/operations_repairs.js?v=8"></script>
-<script src="/static/operations_payments.js?v=4"></script>
+<script src="/static/operations_payments.js?v=5"></script>
 <script src="/static/equipment_retirement.js?v=1"></script>
 <script src="/static/operations_offline.js?v=20260920-worklists"></script>
 <script src="/static/operations_refresh.js?v=1"></script>
@@ -2350,6 +2350,7 @@ function equipmentCard(e){const meta=equipmentMeta[e[0]];return `<div class="equ
   if(account.isOwner&&typeof HscPayments!=='undefined'){
     paymentsUi=HscPayments.mount({account,escape:escapeHtml,toast,fetch:hscFetch,current:()=>current,show:name=>showView(name),expenses:()=>matrixLoaded?matrixExpenses:null,openExpense:openExpenseDetail,
       updateExpenses:async(rows,status)=>{for(const expense of rows){await queueFieldAction({id:`expense-status:${expense.id}:${status}:${crypto.randomUUID()}`,url:`/api/operaciones/expenses/${encodeURIComponent(expense.id)}/status`,body:{status,admin_notes:expense.admin_notes||''},files:[],label:'Registrar reembolso'});}await drainFieldActions();},
+      reloadExpenses:()=>loadMatrixData(true),
       newExpense:async id=>{await openExpenseForm();if(id)$('#expenseTechnician').value=id;}});
     $('#openExpenses').onclick=()=>showView('payments');
     $('#agendaPayments').onclick=()=>showView('payments');
