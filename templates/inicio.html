@@ -154,6 +154,12 @@
     .section-heading{display:flex;align-items:center;gap:10px;margin-bottom:14px}
     .section-heading .section-title{margin:0;font-size:1.05rem}
     .section-heading .subtle{margin-top:2px}
+    .quote-context{margin-bottom:12px}
+    .quote-context>summary{display:flex;align-items:center;gap:12px;justify-content:space-between;cursor:pointer;list-style:none;min-height:44px;color:var(--ink)}
+    .quote-context>summary::-webkit-details-marker{display:none}
+    .quote-context>summary strong{overflow-wrap:anywhere;font-size:1.06rem}
+    .quote-context>summary span{font-size:.85rem;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+    .quote-context[open] .context-change,.quote-context:not([open]) .context-close{display:none}
     .client-tools{margin:9px 0 12px}
     .client-tools .btn{padding:9px 11px;font-size:14px}
     .danger-quiet{color:var(--danger)}
@@ -300,10 +306,8 @@
     <!-- Formulario de datos -->
     <form id="form-datos" class="grid grid-2" action="{{ url_for('guardar_datos') }}" method="post">
       <div class="card">
-        <div class="section-heading">
-          <span class="step-number">1</span>
-          <div><h3 class="section-title">Cliente</h3><div class="subtle">Selecciona para cargar sus datos guardados</div></div>
-        </div>
+        <details class="quote-context" id="quote-context" {% if not datos.cliente or datos.cliente not in clientes %}open{% endif %}>
+          <summary><strong id="context-title">{{ datos.cliente or 'Cliente de la cotización' }}{% if datos.cliente and datos.sucursal %} · {{ datos.sucursal }}{% endif %}</strong><span class="context-change">Cambiar</span><span class="context-close">Ocultar</span></summary>
 
         <div class="cliente-label-row">
           <label for="cliente">Cliente</label>
@@ -346,6 +350,7 @@
         </div>
         <div class="hint" id="sucursal-hint">Elige una sucursal guardada o cotiza al cliente general. Cada sucursal conserva su carpeta e historial.</div>
 
+        </details>
         <label for="atencion">Atención</label>
         <select name="atencion" id="atencion" required></select>
 
@@ -719,11 +724,18 @@
     }
     cargarSucursales(selectCliente.value, true);
 
+    function syncContextTitle(){
+      document.getElementById('context-title').textContent=[selectCliente.value,sucursal.value].filter(Boolean).join(' · ') || 'Cliente de la cotización';
+    }
+    syncContextTitle();
+    selectCliente.addEventListener('invalid',()=>{document.getElementById('quote-context').open=true;});
     selectCliente.addEventListener('change', () => {
       cargarSucursales(selectCliente.value, false);
+      syncContextTitle();
       cargarDatosCliente(selectCliente.value, false);
     });
     sucursal.addEventListener('change',()=>{
+      syncContextTitle();
       selectAtencion.replaceChildren();
       cargarDatosCliente(selectCliente.value,true);
       if(selectAtencion.options.length>1)selectAtencion.value='';
