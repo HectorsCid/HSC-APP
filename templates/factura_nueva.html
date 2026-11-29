@@ -355,6 +355,7 @@
       sessionStorage.setItem(stampStorageKey, stampRequestId);
     }
     let pageQuoteFolio = '';
+    let pageQuoteBranch = '';
     let pageClientName = '';
     let fiscalCatalogRequest = 0;
     const themeToggle = document.getElementById('theme-toggle');
@@ -950,6 +951,7 @@
         const data = await r.json();
         if(!data.ok){ msg(false, data.error?.message || 'Cotización no disponible'); return; }
         pageQuoteFolio = String(data.folio || '').trim();
+        pageQuoteBranch = String(data.sucursal || '').trim();
         document.getElementById('aliasFactura').value=data.nombre_documento||'';
         pageClientName = String(data.cliente || '').trim();
         document.getElementById('quoteOriginName').textContent=data.nombre_documento || 'Cotización '+(data.folio || qid);
@@ -1103,6 +1105,8 @@
       stampConfirmSummary.innerHTML = `
         <div>Receptor<strong>${escapeHtml(receiver)}</strong></div>
         <div>RFC<strong>${escapeHtml(rfc)}</strong></div>
+        ${pageQuoteId && pageQuoteFolio ? `<div>Folio de cotización de origen<strong>${escapeHtml(pageQuoteFolio)}</strong></div>` : ''}
+        ${pageQuoteId && pageQuoteBranch ? `<div>Sucursal, lote o proyecto<strong>${escapeHtml(pageQuoteBranch)}</strong></div>` : ''}
         <div>Total<strong>${escapeHtml(document.getElementById('totalCell').textContent.trim())}</strong></div>
         <div>Pago<strong>${escapeHtml(method)} · ${escapeHtml(payment)}</strong></div>
         ${invoiceAlias ? `<div>Nombre de la factura<strong>${escapeHtml(invoiceAlias)}</strong></div>` : ''}`;
