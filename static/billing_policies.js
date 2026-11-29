@@ -75,14 +75,21 @@ window.HscPolicies=(()=>{
         <a class="btn" href="/api/invoices/${enc(i.id)}/pdf" target="_blank">PDF</a>
         <button class="btn" data-link="${e(i.id)}">${i.policy?'Editar vínculo':'Vincular a póliza'}</button></div></div>`;
     }
-    detail.innerHTML=`${names.length>1?'<button class="btn" id="choosePolicy">← Elegir otra póliza</button>':''}<p>${e(c.name)} · ${e(branch(selected))}</p><h2>${e(selected)}</h2>
-      ${annual?`<details><summary>OC anual · ${e(annual.orders[year]||'Sin cargar para '+year)}</summary><form id="annualOrder"><label>Año de servicio <input type="number" name="year" min="2000" max="2099" required value="${e(year)}"></label><label>Orden de compra (PDF)<input type="file" required name="file" accept="application/pdf"></label><button class="btn">Guardar OC anual</button></form></details>
-      <details><summary>Firma y entrega · ${annual.signature.signer?'Configuradas':'Configurar correos'}</summary><form id="annualContacts">${field('Enviar el PDF para firma a','signer',annual.signature.signer,'email')}${field('Enviar expediente final a','recipient',annual.signature.recipient)}${field('Clave de envío (si el equipo no está autorizado)','send_key','','password')}<button class="btn">Guardar y solicitar firma en nuevas facturas de esta programación</button></form></details>`:''}
-      <div class="panel-head"><h3>Meses de servicio</h3><label>Año <select id="policyYear">${years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')}</select></label></div>
+    const actions=[
+      ...(annual?[['order','Orden de compra',year+' · '+(annual.orders[year]?'Cargada':'Falta cargar'),'▤'],['contacts','Firma y entrega',annual.signature.signer&&annual.signature.recipient?'Correos configurados':'Configurar correos','✉']]:[]),
+      ['relation','Descargar relación','Por periodo · Excel','↓'],['other','Otras facturas',other.length+' sin póliza','▦'],['rules','Ajustes del cliente','Correo y reglas de envío','⚙']
+    ];
+    const panel=id=>`<dialog class="policy-sheet" id="sheet-${id}" aria-labelledby="title-${id}"><header><h3 id="title-${id}">${actions.find(a=>a[0]===id)[1]}</h3><button type="button" class="btn" data-dismiss>Cerrar</button></header>`;
+    detail.innerHTML=`${names.length>1?'<button class="btn" id="choosePolicy">← Elegir otra póliza</button>':''}<p>${e(c.name)} · ${e(branch(selected))}</p>
+      <div class="panel-head"><h2>${e(selected)}</h2><label>Año <select id="policyYear">${years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')}</select></label></div>
+      <div class="policy-actions">${actions.map(([id,label,state,icon])=>`<button type="button" data-sheet="${id}" aria-haspopup="dialog"><span aria-hidden="true">${icon}</span><strong>${label}</strong><small>${e(state)}</small></button>`).join('')}</div>
+      ${annual?`${panel('order')}<p>${e(year)} · ${e(annual.orders[year]||'Sin OC cargada')}</p><form id="annualOrder"><label>Año de servicio <input type="number" name="year" min="2000" max="2099" required value="${e(year)}"></label><label>Orden de compra (PDF)<input type="file" required name="file" accept="application/pdf"></label><button class="btn">Guardar OC anual</button></form></dialog>
+      ${panel('contacts')}<form id="annualContacts">${field('Enviar el PDF para firma a','signer',annual.signature.signer,'email')}${field('Enviar expediente final a','recipient',annual.signature.recipient)}${field('Clave de envío (si el equipo no está autorizado)','send_key','','password')}<button class="btn">Guardar y solicitar firma en nuevas facturas de esta programación</button></form></dialog>`:''}
+      <h3>Meses de servicio</h3>
       <p class="${gaps.length?'policy-gap':''}">${gaps.length?'Sin factura vinculada: '+gaps.join(', '):'Sin meses pendientes en el periodo revisado.'}</p>
       <small>Seguimiento desde ${e(first)}${periods.length?' (primer mes vinculado)':' (mes actual; aún sin historial)'} hasta el mes actual.</small>
       <section aria-label="Detalle mensual">${timeline.map(m=>m.html).join('')}</section>
-      <details><summary>Configuración del cliente y correo</summary>
+      ${panel('rules')}
       <form id="policyRules" class="schedule-form-grid">${field('Para','email',r.email||c.email)}${field('CC','cc',r.cc)}
       ${field('Asunto · admite {folio}, {poliza} y {periodo}','subject',r.subject||'Factura {folio} · {poliza} · {periodo}')}
       <label>Mensaje<textarea class="cm-input" name="message">${e(r.message||'Buen día, adjunto la factura {folio} de {poliza}, correspondiente a {periodo}.')}</textarea></label>
@@ -91,11 +98,11 @@ window.HscPolicies=(()=>{
       <div class="wide">Envío por póliza (solo nuevas facturas; las anteriores no se envían al activar):
       ${names.map(n=>`<label style="display:block">${e(n)} <select data-policy-mode="${e(n)}"><option value="manual">Manual</option><option value="auto" ${r.automatic?.includes(n)?'selected':''}>Automático al completar</option></select></label>`).join('')}
       ${field('Clave de envío para activar automático (si el equipo no está autorizado)','send_key','','password')}</div>
-      <button class="btn">Guardar configuración</button></form></details>
-      <details><summary>Descargar relación por periodo</summary><form method="get" action="${path()}/relacion.csv">
+      <button class="btn">Guardar configuración</button></form></dialog>
+      ${panel('relation')}<form method="get" action="${path()}/relacion.csv">
       <input type="hidden" name="poliza" value="${e(selected)}">${field('Desde','desde',first.slice(0,4)===year?first:year+'-01','month')}${field('Hasta','hasta',year===now('year')?month:year+'-12','month')}
-      <button class="btn">Descargar CSV para Excel</button></form></details>
-      <details><summary>Otras facturas · ${other.length}</summary>${other.map(row).join('')||'Sin otras facturas.'}</details>
+      <button class="btn">Descargar CSV para Excel</button></form></dialog>
+      ${panel('other')}${other.map(row).join('')||'Sin otras facturas.'}</dialog>
       ${c.rfc?'':'<p>Vincula el RFC del cliente en Operaciones para consultar su facturación.</p>'}`;
     detail.querySelector('#policyYear').onchange=ev=>{year=ev.target.value;render();};
     if(annual){
@@ -109,7 +116,8 @@ window.HscPolicies=(()=>{
     }
     const choose=detail.querySelector('#choosePolicy');if(choose)choose.onclick=()=>{selected='';year='';render();};
     const report=detail.querySelector('form[action]');
-    detail.querySelector('section[aria-label]').before(report.closest('details'));
+    detail.querySelectorAll('[data-sheet]').forEach(b=>b.onclick=()=>detail.querySelector('#sheet-'+b.dataset.sheet).showModal());
+    detail.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
     report.onsubmit=async ev=>{
       ev.preventDefault();const p=new URLSearchParams(new FormData(report)),b=report.querySelector('button');
       if(!p.get('desde')||!p.get('hasta')||p.get('desde')>p.get('hasta')){alert('Selecciona el mes inicial y final en orden.');return;}
