@@ -54,6 +54,28 @@ class PolicyFlow(unittest.TestCase):
         self.assertEqual(self.http.post(self.base+"/b/link",json=dict(id="inv",policy="Otra",period="2026-01")).status_code,400)
         self.assertEqual(self.http.get(self.base+"/b/inv/packet").status_code,400)
 
+    def test_sibling_lots_do_not_share_rules_or_trigger_delivery(self):
+        from flask import current_app
+        p=dict(key="v",client="Visscher",branch="Lote 86",name="Contrato 86",rfc="VCM1401063I9")
+        q=dict(p,branch="Lote 83",name="Contrato 83")
+        current_app.extensions["commercial_policies"]=lambda:[p,q]
+        self.mock("smtp_mailer.authorized_to_send",return_value=True)
+        url=self.base+"/v/contract-rules"
+        def save(policy,**cfg):
+            return self.http.post(url,json=dict(policy=policy,**cfg))
+        self.assertEqual(save(p["name"],scope="year",signed=True,signer="firma@example.org",email="final@example.org").status_code,200)
+        self.assertEqual(policies.contract_rules("v",q["name"])["scope"],"none")
+        self.assertFalse(policies.contract_rules("v",q["name"]).get("email"))
+        self.assertEqual(save(q["name"],scope="month",email="otro@example.org").status_code,200)
+        for inv,n in [("v86",p["name"]),("v83",q["name"])]:
+            policies.link(inv,policies.client("v"),n,"2026-10",queue=False)
+        self.assertEqual(self.http.post(self.base+"/v/v83/oc",data=dict(scope="month",file=(io.BytesIO(b"%PDF-other"),"Otro.pdf"))).status_code,200)
+        other=policies.packet("v","v83")[0];special=policies.packet("v","v86")[0]
+        self.assertEqual((other["signed"],other["email"],other["oc"]),(False,"otro@example.org","Otro.pdf"))
+        self.assertEqual((special["signed"],special["email"],special["oc"]),(True,"final@example.org",""))
+        self.assertEqual(save(p["name"],scope="none",signed=False,auto=True).status_code,400)
+        self.assertEqual(policies.sql("SELECT invoice_id FROM billing_policy_mail"),[])
+
     def test_send_requires_current_order_and_signed_pdf(self):
         self.mock("facturacion_bp.smtp_config",return_value={"configured":True})
         self.mock("facturacion_bp.authorized_to_send",return_value=True)

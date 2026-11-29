@@ -34,6 +34,8 @@ def configure_signer(key):
     b=request.get_json() or {}
     name=b.get("policy","")
     if not annual_contract(key,name): raise PolicyError("Configura primero la póliza del Lote 86.")
+    if sql("SELECT 1 FROM billing_contract_rules WHERE client_id=? AND policy=?",(key,name)):
+        raise PolicyError("Abre Configurar esta póliza para actualizar los contactos.")
     if not authorized_to_send(b.get("send_key"),request.cookies.get("hsc_mail_trusted","")):
         return jsonify(ok=False,error="Se necesita la clave de envío para autorizar al firmante."),403
     try:
@@ -49,8 +51,8 @@ def configure_signer(key):
 @bp.post("/<key>/oc-anual")
 def annual_order(key):
     name=request.form.get("policy","");year=request.form.get("year","")
-    p=annual_contract(key,name)
-    if not p or not re.fullmatch(r"20[0-9]{2}",year):raise PolicyError("Selecciona la póliza del Lote 86 y el año de servicio.")
+    p=assigned_policy(key,client(key)["rfc"],name)
+    if contract_rules(key,name).get("scope")!="year" or not re.fullmatch(r"20[0-9]{2}",year):raise PolicyError("Selecciona una póliza con OC anual y un año de servicio válido.")
     upload=request.files.get("file");data=read_pdf(upload)
     from cfdi_drive import backup_policy_file
     backup_policy_file(p,["Órdenes de compra",year],"OC-"+year+".pdf",data)
@@ -116,6 +118,48 @@ def rules(key):
     return json.loads(rows[0][0]) if rows else {}
 
 
+def contract_rules(key,name):
+    rows=sql("SELECT rules FROM billing_contract_rules WHERE client_id=? AND policy=?",(key,name))
+    if rows:
+        return json.loads(rows[0][0])
+    if annual_contract(key,name):
+        return dict(previous=rules(key).get("previous",False),signed=True,oc=True,scope="year",
+                    email=signature_contacts(key,name)["recipient"],automatic=[])
+    if any(p["key"]==key and p["name"]==name for p in commercial()):
+        return dict(scope="none",automatic=[],review=bool(rules(key)))
+    return rules(key)  # Historial anterior sin contrato comercial.
+
+
+@bp.post("/<key>/contract-rules")
+def save_contract_rules(key):
+    from smtp_mailer import authorized_to_send,parse_optional_recipients,parse_recipients
+    b=request.get_json() or {};name=b.get("policy","")
+    assigned_policy(key,client(key)["rfc"],name)
+    scope=b.get("scope");special=annual_contract(key,name)
+    if scope not in ("none","invoice","month","year"):raise PolicyError("Selecciona el alcance de la OC.")
+    automatic=b.get("auto") is True
+    signed=b.get("signed") is True
+    if special and (scope!="year" or not signed or automatic):
+        raise PolicyError("Esta póliza conserva OC anual, firma y entrega final manual.")
+    signer=str(b.get("signer") or "").strip() if signed else ""
+    if not signed and str(b.get("signer") or "").strip():raise PolicyError("Activa la firma o deja vacío el firmante.")
+    if automatic or signer or special:
+        if not authorized_to_send(b.get("send_key"),request.cookies.get("hsc_mail_trusted","")):
+            return jsonify(ok=False,error="Se necesita la clave de envío."),403
+    try:
+        email="; ".join((parse_recipients if automatic or special else parse_optional_recipients)(b.get("email")))
+        cc="; ".join(parse_optional_recipients(b.get("cc")))
+        if signer and len(parse_recipients(signer))!=1:raise ValueError("Indica un solo firmante.")
+        if special and not signer:raise ValueError("Indica el firmante.")
+    except ValueError as exc:raise PolicyError(str(exc)) from exc
+    cfg=dict(scope=scope,signed=signed,oc=scope!="none",email=email,cc=cc,signer=signer,
+             previous=b.get("previous") is True,automatic=[name] if automatic else [],
+             subject=str(b.get("subject") or "")[:4000],message=str(b.get("message") or "")[:4000])
+    sql("INSERT INTO billing_contract_rules VALUES (?,?,?) ON CONFLICT(client_id,policy) DO UPDATE SET rules=excluded.rules",
+        (key,name,json.dumps(cfg)),write=True)
+    return jsonify(ok=True)
+
+
 def invoices(c):
     from facturacion_bp import billing_client_groups
     if not c["rfc"]:
@@ -133,7 +177,7 @@ def link(inv, c, name, period, *, queue=True):
         (inv,c["id"],c["rfc"],name,period),write=True)
     if not sql("SELECT 1 FROM billing_policy_invoices WHERE invoice_id=? AND client_id=? AND rfc=?", (inv,c["id"],c["rfc"])):
         raise PolicyError("Esta factura ya está vinculada a otro cliente.")
-    if queue and not annual_contract(c["id"],name) and name in rules(c["id"]).get("automatic",[]):
+    if queue and not annual_contract(c["id"],name) and name in contract_rules(c["id"],name).get("automatic",[]):
         sql("""INSERT INTO billing_policy_mail(invoice_id,client_id,policy,state,due) VALUES (?,?,?,'waiting',0)
             ON CONFLICT(invoice_id) DO UPDATE SET client_id=excluded.client_id,policy=excluded.policy,state='waiting',due=0,note=''
             WHERE billing_policy_mail.state IN ('waiting','manual')""",(inv,c["id"],name),write=True)
@@ -147,12 +191,16 @@ def tag_template(inv, template, rfc, period, schedule_id=""):
             raise PolicyError("La programación no corresponde a esta plantilla.")
         if sch.get("policy_name"):
             p=assigned_policy(sch.get("policy_client"),rfc,sch["policy_name"])
-            if rules(p["key"]).get("previous"):
+            cfg=contract_rules(p["key"],p["name"])
+            if cfg.get("previous"):
                 period=(date.fromisoformat(period+"-01")-timedelta(days=1)).isoformat()[:7]
             link(inv,client(p["key"]),p["name"],period,queue=False)
-            if annual_contract(p["key"],p["name"]) and signature_contacts(p["key"],p["name"])["signer"]:
+            special=annual_contract(p["key"],p["name"])
+            if cfg.get("signer") or (special and signature_contacts(p["key"],p["name"])["signer"]):
                 sql("""INSERT INTO billing_policy_mail(invoice_id,client_id,policy,state,due,note)
                     VALUES (?,?,?,'sign_wait',0,'Por solicitar firma') ON CONFLICT(invoice_id) DO NOTHING""",(inv,p["key"],p["name"]),write=True)
+            elif not special and p["name"] in cfg.get("automatic",[]):
+                link(inv,client(p["key"]),p["name"],period,queue=True)
             return True
     # A legacy template is not a contract. Keep historical invoice links intact.
     return False
@@ -198,8 +246,10 @@ def detail(key):
                if c["rfc"] and str((t.get("receiver") or {}).get("tax_id") or "").upper()==c["rfc"]]
     configured=[dict(p) for p in commercial() if p['key']==key and p['rfc']==c['rfc']]
     for p in configured:
+        cfg=p["rules"]=contract_rules(key,p["name"])
         if annual_contract(key,p["name"]):
-            p["signature"]=signature_contacts(key,p["name"])
+            p["signature"]=(dict(signer=cfg["signer"],recipient=cfg["email"]) if "signer" in cfg else signature_contacts(key,p["name"]))
+        if cfg.get("scope")=="year":
             p["orders"]=dict(sql("SELECT period,filename FROM billing_policy_orders WHERE client_id=? AND policy=? AND length(period)=4",(key,p["name"])))
     return jsonify(ok=True,client=c,rules=rules(key),templates=templates,invoices=rows,configured=configured)
 
@@ -208,6 +258,8 @@ def detail(key):
 def save_rules(key):
     from facturacion_bp import _read_invoice_templates
     c=client(key)
+    if any(p["key"]==key and p["rfc"]==c["rfc"] for p in commercial()):
+        raise PolicyError("Actualiza la pantalla y usa Configurar esta póliza. No se cambió ningún envío.")
     body=request.get_json() or {}
     ids=body.get("templates") or []
     templates={t["id"]:t["name"] for t in _read_invoice_templates() if t["id"] in ids and c["rfc"] and (t.get("receiver") or {}).get("tax_id","").upper()==c["rfc"]}
@@ -286,6 +338,8 @@ def save_order(key,inv):
     upload=request.files.get("file")
     data=read_pdf(upload)
     scope=request.form.get("scope","invoice")
+    configured=contract_rules(key,name).get("scope")
+    if configured and configured!=scope:raise PolicyError("La OC no corresponde al alcance configurado en la póliza.")
     if scope=="year": period=period[:4]
     elif scope=="invoice": period="invoice:"+inv
     elif scope!="month": raise PolicyError("Alcance de OC no válido.")
@@ -359,19 +413,24 @@ def export_relation(key):
 def packet(key,inv,download=False):
     from facturacion_bp import _invoice_pdf_metadata, list_invoice_support_documents, download_invoice_support_documents
     c,name,month=context(key,inv)
-    cfg=rules(key)
+    cfg=contract_rules(key,name)
+    if cfg.get("review"):raise PolicyError("Confirma los requisitos y destinatarios en Configurar esta póliza antes de preparar su envío.")
     special=annual_contract(key,name)
-    info=dict(email=cfg.get("email") or c["email"],cc=cfg.get("cc",""),subject=cfg.get("subject",""),message=cfg.get("message",""),
+    info=dict(scope=cfg.get("scope"),email=cfg.get("email","") if "scope" in cfg else cfg.get("email") or c["email"],cc=cfg.get("cc",""),subject=cfg.get("subject",""),message=cfg.get("message",""),
               policy=name,period=month,signed=cfg.get("signed",False),required=cfg.get("oc",False),oc="")
     cols="filename,digest,period"+(",content" if download else "")
     rows=sql(f"SELECT {cols} FROM billing_policy_orders WHERE client_id=? AND policy=? AND period IN (?,?,?) ORDER BY period DESC",(key,name,"invoice:"+inv,month,month[:4]))
+    scope=cfg.get("scope")
+    if scope:
+        period_key={"invoice":"invoice:"+inv,"month":month,"year":month[:4]}.get(scope)
+        rows=[row for row in rows if row[2]==period_key]
     extra=[]
     marker=""
     if special:
         rows=[row for row in rows if row[2]==month[:4]]
         signed=sql("SELECT filename,content FROM billing_policy_signed WHERE client_id=? AND invoice_id=?",(key,inv))
-        info.update(annual=True,required=True,signed=True,email=signature_contacts(key,name)["recipient"],cc="",signed_file=signed[0][0] if signed else "",signed_digest=hashlib.sha256(bytes(signed[0][1])).hexdigest() if signed else "")
-    elif not rows or rows[0][2] != "invoice:"+inv:
+        info.update(annual=True,required=True,signed=True,email=cfg.get("email",""),cc="",signed_file=signed[0][0] if signed else "",signed_digest=hashlib.sha256(bytes(signed[0][1])).hexdigest() if signed else "")
+    elif not scope and (not rows or rows[0][2] != "invoice:"+inv):
         meta=_invoice_pdf_metadata(inv)
         folder=meta.get("drive_folder_name") or meta.get("internal_folio")
         if folder and meta.get("client_name"):
@@ -425,7 +484,8 @@ def request_signature(key,inv):
     if not authorized_to_send(b.get("send_key"),request.cookies.get("hsc_mail_trusted","")):
         return jsonify(ok=False,error="Necesitas la clave de envío."),403
     _,name,_=context(key,inv)
-    if not annual_contract(key,name) or not signature_contacts(key,name)["signer"]:
+    cfg=contract_rules(key,name)
+    if not annual_contract(key,name) or not (cfg.get("signer") or signature_contacts(key,name)["signer"]):
         raise PolicyError("Configura primero el firmante del Lote 86.")
     if not claim("""INSERT INTO billing_policy_mail(invoice_id,client_id,policy,state,due,note)
         VALUES (?,?,?,'sign_wait',0,'Por solicitar firma') ON CONFLICT(invoice_id) DO UPDATE SET
@@ -444,8 +504,9 @@ def signature_job():
     if not claim("UPDATE billing_policy_mail SET due=? WHERE invoice_id=? AND state='sign_wait' AND due<=?",(now+900,inv,now)):return
     try:
         c,actual,period=context(key,inv)
-        signer=signature_contacts(key,name)["signer"]
-        if not annual_contract(key,name) or actual!=name or not signer:
+        cfg=contract_rules(key,name)
+        signer=cfg.get("signer") or (signature_contacts(key,name)["signer"] if annual_contract(key,name) else "")
+        if actual!=name or not signer:
             raise PolicyError("Revisa la póliza y el firmante.")
         folio,pdf,_=current_invoice(inv,c["rfc"])
     except Exception:
@@ -453,13 +514,13 @@ def signature_job():
         return
     if not claim("UPDATE billing_policy_mail SET state='sign_sending',note='Solicitud en proceso; verifica Enviados antes de repetir' WHERE invoice_id=? AND state='sign_wait' AND due=?",(inv,now+900)):return
     try:
-        send_email_with_attachments(recipient=signer,subject=f"Solicitud de firma · Factura {folio} · Lote 86",
+        send_email_with_attachments(recipient=signer,subject=f"Solicitud de firma · Factura {folio} · {name}",
             body=f"Buen día, adjunto la factura {folio} del servicio de {period}. Por favor, devuélvela firmada. Gracias.",
             attachments=[dict(filename=f"Factura-{folio}.pdf",content_type="application/pdf",data=pdf)])
-        state,note="sign_sent","Esperando factura firmada"
+        state,note=("waiting" if name in cfg.get("automatic",[]) else "sign_sent"),"Esperando factura firmada"
     except Exception:
         state,note="sign_uncertain","Solicitud sin confirmar. Revisa el correo enviado."
-    sql("UPDATE billing_policy_mail SET state=?,note=? WHERE invoice_id=? AND state='sign_sending'",(state,note,inv),write=True)
+    sql("UPDATE billing_policy_mail SET state=?,note=?,due=0 WHERE invoice_id=? AND state='sign_sending'",(state,note,inv),write=True)
 
 
 @bp.post("/<key>/<inv>/expediente")
@@ -511,7 +572,7 @@ def deliver_ready():
                       (state,note,now+delay,inv,lease))
     try:
         c,policy,period=context(key,inv)
-        cfg=rules(key)
+        cfg=contract_rules(key,name)
         if annual_contract(key,policy) or policy!=name or name not in cfg.get("automatic",[]):return end("manual","Envío manual")
         if delivery_status("factura",inv)["sent"]:return end("sent","Ya enviada")
         scheduled=current_app.extensions.get("scheduled_email_queue")

@@ -39,7 +39,7 @@ window.HscPolicies=(()=>{
   const check=(label,name,v)=>`<label><input type="checkbox" name="${name}" ${v?'checked':''}> ${label}</label>`;
   const delivery=i=>i.email_delivery?.sent?'Enviada · '+(i.email_delivery.last_sent_at||'').slice(0,10):'Por enviar';
   function render(){
-    const {client:c,rules:r,invoices:all,templates}=model;
+    const {client:c,invoices:all}=model;
     const other=all.filter(i=>!i.policy);
     const configured=model.configured||[];
     const names=[...new Set([...configured.map(p=>p.name),...all.map(i=>i.policy).filter(Boolean)])];
@@ -55,7 +55,7 @@ window.HscPolicies=(()=>{
     const now=k=>parts.find(p=>p.type===k).value,month=now('year')+'-'+now('month');
     if(!year)year=now('year');
     const first=periods[0]||month,years=[];
-    const annual=configured.find(p=>p.name===selected&&p.signature);
+    const contract=configured.find(p=>p.name===selected),r=contract?.rules||{},annual=contract?.signature?contract:null,yearly=r.scope==="year";
     for(let y=Math.min(+first.slice(0,4),+now('year'));y<=Math.max(+(periods.at(-1)||month).slice(0,4),+now('year'));y++)years.push(String(y));
     const months=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
     const timeline=months.map((label,index)=>{
@@ -76,43 +76,44 @@ window.HscPolicies=(()=>{
         <button class="btn" data-link="${e(i.id)}">${i.policy?'Editar vínculo':'Vincular a póliza'}</button></div></div>`;
     }
     const actions=[
-      ...(annual?[['order','Orden de compra',year+' · '+(annual.orders[year]?'Cargada':'Falta cargar'),'▤'],['contacts','Firma y entrega',annual.signature.signer&&annual.signature.recipient?'Correos configurados':'Configurar correos','✉']]:[]),
-      ['relation','Descargar relación','Por periodo · Excel','↓'],['other','Otras facturas',other.length+' sin póliza','▦'],['rules','Ajustes del cliente','Correo y reglas de envío','⚙']
+      ...(yearly?[['order','Orden de compra',year+' · '+(contract.orders?.[year]?'Cargada':'Falta cargar'),'▤']]:[]),
+      ['relation','Descargar relación','Por periodo · Excel','↓'],['other','Otras facturas',other.length+' sin póliza','▦'],
+      ...(contract?[['rules','Configurar esta póliza',r.review?'Revisar reglas anteriores':'OC, firma y destinatarios','⚙']]:[])
     ];
     const panel=id=>`<dialog class="policy-sheet" id="sheet-${id}" aria-labelledby="title-${id}"><header><h3 id="title-${id}">${actions.find(a=>a[0]===id)[1]}</h3><button type="button" class="btn" data-dismiss>Cerrar</button></header>`;
     detail.innerHTML=`${names.length>1?'<button class="btn" id="choosePolicy">← Elegir otra póliza</button>':''}<p>${e(c.name)} · ${e(branch(selected))}</p>
       <div class="panel-head"><h2>${e(selected)}</h2><label>Año <select id="policyYear">${years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')}</select></label></div>
       <div class="policy-actions">${actions.map(([id,label,state,icon])=>`<button type="button" data-sheet="${id}" aria-haspopup="dialog"><span aria-hidden="true">${icon}</span><strong>${label}</strong><small>${e(state)}</small></button>`).join('')}</div>
-      ${annual?`${panel('order')}<p>${e(year)} · ${e(annual.orders[year]||'Sin OC cargada')}</p><form id="annualOrder"><label>Año de servicio <input type="number" name="year" min="2000" max="2099" required value="${e(year)}"></label><label>Orden de compra (PDF)<input type="file" required name="file" accept="application/pdf"></label><button class="btn">Guardar OC anual</button></form></dialog>
-      ${panel('contacts')}<form id="annualContacts">${field('Enviar el PDF para firma a','signer',annual.signature.signer,'email')}${field('Enviar expediente final a','recipient',annual.signature.recipient)}${field('Clave de envío (si el equipo no está autorizado)','send_key','','password')}<button class="btn">Guardar y solicitar firma en nuevas facturas de esta programación</button></form></dialog>`:''}
+      ${yearly?`${panel('order')}<p>${e(year)} · ${e(contract.orders?.[year]||'Sin OC cargada')}</p><form id="annualOrder"><label>Año de servicio <input type="number" name="year" min="2000" max="2099" required value="${e(year)}"></label><label>Orden de compra (PDF)<input type="file" required name="file" accept="application/pdf"></label><button class="btn">Guardar OC anual</button></form></dialog>`:''}
       <h3>Meses de servicio</h3>
       <p class="${gaps.length?'policy-gap':''}">${gaps.length?'Sin factura vinculada: '+gaps.join(', '):'Sin meses pendientes en el periodo revisado.'}</p>
       <small>Seguimiento desde ${e(first)}${periods.length?' (primer mes vinculado)':' (mes actual; aún sin historial)'} hasta el mes actual.</small>
       <section aria-label="Detalle mensual">${timeline.map(m=>m.html).join('')}</section>
-      ${panel('rules')}
-      <form id="policyRules" class="schedule-form-grid">${field('Para','email',r.email||c.email)}${field('CC','cc',r.cc)}
-      ${field('Asunto · admite {folio}, {poliza} y {periodo}','subject',r.subject||'Factura {folio} · {poliza} · {periodo}')}
-      <label>Mensaje<textarea class="cm-input" name="message">${e(r.message||'Buen día, adjunto la factura {folio} de {poliza}, correspondiente a {periodo}.')}</textarea></label>
-      ${check('Requiere factura firmada','signed',r.signed)}${check('Requiere orden de compra','oc',r.oc)}
+      ${contract?`${panel('rules')}<form id="policyRules" class="schedule-form-grid">
+      ${r.review?`<p class="wide">Antes se configuraba por cliente: OC ${model.rules.oc?'requerida':'opcional'}, firma ${model.rules.signed?'requerida':'opcional'}, destinatario: ${e(model.rules.email||'sin configurar')}. Confirma aquí lo que aplica únicamente a esta póliza.</p>`:''}
+      <label>Orden de compra<select name="scope" ${annual?'disabled':''}>${Object.entries({none:'No requerida',invoice:'Por factura',month:'Por mes de servicio',year:'Por año de servicio'}).map(([v,t])=>`<option value="${v}" ${v===(r.scope||'none')?'selected':''}>${t}</option>`).join('')}</select></label>
+      ${annual?'<strong>Firma automática · entrega final manual</strong>':check('Requiere factura firmada','signed',r.signed)}
+      ${field('Firmante · recibe el PDF de nuevas facturas programadas','signer',r.signer||annual?.signature.signer,'email')}
+      ${field('Destinatario final','email',r.email)}${annual?'':field('CC','cc',r.cc)}
+      ${annual?'':field('Asunto','subject',r.subject||'Factura {folio} · {poliza} · {periodo}')}
+      ${annual?'':`<label>Mensaje<textarea name="message">${e(r.message||'')}</textarea></label>`}
       ${check('Facturar el mes de servicio anterior','previous',r.previous)}
-      <div class="wide">Envío por póliza (solo nuevas facturas; las anteriores no se envían al activar):
-      ${names.map(n=>`<label style="display:block">${e(n)} <select data-policy-mode="${e(n)}"><option value="manual">Manual</option><option value="auto" ${r.automatic?.includes(n)?'selected':''}>Automático al completar</option></select></label>`).join('')}
-      ${field('Clave de envío para activar automático (si el equipo no está autorizado)','send_key','','password')}</div>
-      <button class="btn">Guardar configuración</button></form></dialog>
+      ${annual?'':check('Entrega automática cuando esté completo','auto',r.automatic?.includes(selected))}
+      ${field('Clave de envío (si el equipo no está autorizado)','send_key','','password')}
+      <button class="btn">Guardar configuración</button></form></dialog>`:''}
       ${panel('relation')}<form method="get" action="${path()}/relacion.csv">
       <input type="hidden" name="poliza" value="${e(selected)}">${field('Desde','desde',first.slice(0,4)===year?first:year+'-01','month')}${field('Hasta','hasta',year===now('year')?month:year+'-12','month')}
       <button class="btn">Descargar CSV para Excel</button></form></dialog>
       ${panel('other')}${other.map(row).join('')||'Sin otras facturas.'}</dialog>
       ${c.rfc?'':'<p>Vincula el RFC del cliente en Operaciones para consultar su facturación.</p>'}`;
     detail.querySelector('#policyYear').onchange=ev=>{year=ev.target.value;render();};
-    if(annual){
+    if(yearly){
       const bind=(sel,send)=>{const form=detail.querySelector(sel);form.onsubmit=async ev=>{
         ev.preventDefault();const b=form.querySelector('button'),id=key; b.disabled=true;
         const data=new FormData(form);data.set('policy',selected);
         try{await send(data);if(id===key)await open(id);}catch(err){alert(err.message);}finally{b.disabled=false;}
       };};
       bind('#annualOrder',data=>api(path()+'/oc-anual',{method:'POST',body:data}));
-      bind('#annualContacts',data=>post(path()+'/firmante',Object.fromEntries(data)));
     }
     const choose=detail.querySelector('#choosePolicy');if(choose)choose.onclick=()=>{selected='';year='';render();};
     const report=detail.querySelector('form[action]');
@@ -129,9 +130,9 @@ window.HscPolicies=(()=>{
         a.href=url;a.download='Relación '+c.name+' '+p.get('desde')+' a '+p.get('hasta')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
       }catch(err){alert(err.message);}finally{b.disabled=false;b.textContent='Descargar CSV para Excel';}
     };
-    detail.querySelector('#policyRules').onsubmit=async ev=>{
+    if(contract)detail.querySelector('#policyRules').onsubmit=async ev=>{
       ev.preventDefault();const f=ev.target,d=new FormData(f),id=key;
-      try{await post(path()+'/rules',{...Object.fromEntries(d),signed:d.has('signed'),oc:d.has('oc'),previous:d.has('previous'),templates:d.getAll('tpl'),automatic:[...f.querySelectorAll('[data-policy-mode]')].filter(s=>s.value==='auto').map(s=>s.dataset.policyMode)});if(key===id)await open(id);}
+      try{await post(path()+'/contract-rules',{...Object.fromEntries(d),policy:selected,scope:annual?'year':d.get('scope'),signed:!!annual||d.has('signed'),previous:d.has('previous'),auto:d.has('auto')});if(key===id)await open(id);}
       catch(err){alert(err.message);}
     };
     detail.querySelectorAll('[data-link]').forEach(b=>b.onclick=()=>edit(all.find(i=>i.id===b.dataset.link)));
@@ -147,7 +148,7 @@ window.HscPolicies=(()=>{
     const opts=(model.configured||[]).map(p=>[p.name,p.branch+' · '+p.name]);
     if(i.policy&&!opts.some(([n])=>n===i.policy))opts.push([i.policy,i.policy+' · histórica']);
     dialog('Vincular factura '+i.folio,`<form><label>Póliza del cliente<select name="policy" required><option value="">Elige una póliza</option>${opts.map(([n,label])=>`<option value="${e(n)}" ${n===i.policy?'selected':''}>${e(label)}</option>`).join('')}</select></label>${!opts.length?'<p>Crea una póliza en Editar cliente → Configurar lote.</p>':''}${field('Mes del servicio','period',i.period||i.date.slice(0,7),'month')}
-      ${model.rules.automatic?.length&&!i.email_delivery?.sent?check('Aplicar envío automático a esta factura si la póliza lo permite','queue',false):''}
+      ${model.configured?.some(p=>p.rules?.automatic?.includes(p.name))&&!i.email_delivery?.sent?check('Aplicar envío automático a esta factura si la póliza lo permite','queue',false):''}
       <button class="btn btn-primary">Guardar vínculo</button>${i.policy?'<button type="button" class="btn" data-remove>Quitar vínculo</button>':''}</form>`);
     async function save(unlink){
       try{const d=new FormData(mail.querySelector('form'));await post(url,{id:i.id,...Object.fromEntries(d),queue:d.has('queue'),unlink});mail.close();await open(id);}
@@ -165,7 +166,7 @@ window.HscPolicies=(()=>{
       if(!mail.open||n!==composer||key!==id)return;
       const p=d.packet, fill=s=>s.replace(/\{(folio|poliza|periodo)\}/g,(_,k)=>({folio:i.folio,poliza:p.policy,periodo:p.period})[k]);
       if(p.annual){
-        dialog('Expediente · Factura '+i.folio,`<p>Lote 86 · Servicio ${e(p.period)}</p><p>PDF original y XML incluidos.</p><p>OC ${e(p.period.slice(0,4))}: ${e(p.oc||'Falta cargarla en la póliza')}</p><form id="signedOnly"><label>Factura firmada: ${e(p.signed_file||'Pendiente')}<input name="file" required type="file" accept="application/pdf"></label><button class="btn">Guardar firmada</button></form><p>Entrega final: ${e(p.email||'Configura el destinatario en Firma y entrega')}</p><form id="finalFour">${status.trusted?'':field('Clave de envío','send_key','','password')}<button class="btn btn-primary" ${!p.oc||!p.signed_file||!p.email||['final_sent','final_sending','final_uncertain'].includes(i.auto_state)?'disabled':''}>Enviar 4 documentos</button></form>`);
+        dialog('Expediente · Factura '+i.folio,`<p>Lote 86 · Servicio ${e(p.period)}</p><p>PDF original y XML incluidos.</p><p>OC ${e(p.period.slice(0,4))}: ${e(p.oc||'Falta cargarla en la póliza')}</p><form id="signedOnly"><label>Factura firmada: ${e(p.signed_file||'Pendiente')}<input name="file" required type="file" accept="application/pdf"></label><button class="btn">Guardar firmada</button></form><p>Entrega final: ${e(p.email||'Configura el destinatario en Configurar esta póliza')}</p><form id="finalFour">${status.trusted?'':field('Clave de envío','send_key','','password')}<button class="btn btn-primary" ${!p.oc||!p.signed_file||!p.email||['final_sent','final_sending','final_uncertain'].includes(i.auto_state)?'disabled':''}>Enviar 4 documentos</button></form>`);
         if(['','manual'].includes(i.auto_state)&&!i.email_delivery?.sent&&!p.signed_file){
           const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Solicitar firma al contacto configurado';
           mail.querySelector('#finalFour').prepend(button);
@@ -183,11 +184,11 @@ window.HscPolicies=(()=>{
       }
       dialog('Enviar factura '+i.folio,`${i.email_delivery?.sent?`<p>Último envío: ${e(i.email_delivery.last_sent_at)} · ${e((i.email_delivery.recipients||[]).join(', '))}</p>`:''}<p>PDF y XML incluidos · ${e(p.policy)} · ${e(p.period)}</p>
       <p>${e(p.warning|| (p.oc?'OC incluida: '+p.oc:p.required?'Falta la orden de compra.':'Sin orden de compra vinculada.'))}</p>
-      <details ${p.required&&!p.oc?'open':''}><summary>${p.oc?'Cambiar OC':'Vincular OC'}</summary><form id="uploadPolicyOC">
-      <input type="file" name="file" accept="application/pdf" required><select name="scope"><option value="invoice">Solo esta factura</option><option value="month">Esta póliza y mes</option><option value="year">Esta póliza todo el año</option></select>
-      <button class="btn">Guardar OC</button></form></details>
+      ${p.scope==='none'?'':`<details ${p.required&&!p.oc?'open':''}><summary>${p.oc?'Cambiar OC':'Vincular OC'}</summary><form id="uploadPolicyOC">
+      <input type="file" name="file" accept="application/pdf" required><select name="scope">${Object.entries({invoice:"Solo esta factura",month:"Esta póliza y mes",year:"Esta póliza todo el año"}).filter(([v])=>!p.scope||p.scope===v).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select>
+      <button class="btn">Guardar OC</button></form></details>`}
       ${i.auto_state==='waiting'&&p.signed?`<form id="autoSigned"><label>Factura firmada (PDF)<input name="file" type="file" accept="application/pdf" required></label><button class="btn">Guardar para envío automático</button></form>`:''}
-      <form id="sendPolicyMail" class="schedule-form-grid">${field('Para','email',p.email||i.customer_email)}${field('CC','cc',p.cc)}
+      <form id="sendPolicyMail" class="schedule-form-grid">${field('Para','email',p.scope?p.email:p.email||i.customer_email)}${field('CC','cc',p.cc)}
       ${field('Asunto','subject',fill(p.subject||'Factura {folio} · {poliza} · {periodo}'))}
       <label>Mensaje<textarea name="message" class="cm-input">${e(fill(p.message||'Buen día, adjunto la factura {folio} de {poliza}, correspondiente a {periodo}.'))}</textarea></label>
       ${p.signed?'<label>Factura firmada (PDF)<input name="signed_pdf" type="file" accept="application/pdf" required></label>':''}
@@ -200,7 +201,7 @@ window.HscPolicies=(()=>{
         try{await api(url+'/signed',{method:'POST',body:new FormData(signed)});mail.close();await show(true);}
         catch(err){text(mail.querySelector('[role=status]'),err.message);b.disabled=false;}
       };
-      mail.querySelector('#uploadPolicyOC').onsubmit=async ev=>{
+      if(mail.querySelector('#uploadPolicyOC'))mail.querySelector('#uploadPolicyOC').onsubmit=async ev=>{
         ev.preventDefault();const f=ev.target,b=f.querySelector('button');b.disabled=true;
         try{await api(url+'/oc',{method:'POST',body:new FormData(f)});await compose(i);}
         catch(err){text(mail.querySelector('[role=status]'),err.message);}finally{b.disabled=false;}
