@@ -269,3 +269,59 @@ html[data-theme="light"] #clientFaultList .fault-card:not(.resolved) .fault-stat
 html[data-theme="light"] #clientFaultList .fault-card.resolved .fault-status{color:#116440;background:#ddf4e7}
 body[data-client-layout="classic"] [data-view="client"].active~:is([data-view="clientHistory"],[data-view="clientIssues"]){margin-top:24px;border-top:1px solid var(--line);padding-top:16px}
 body[data-client-layout="classic"] [data-view="client"].active~:is([data-view="clientHistory"],[data-view="clientIssues"])>.section-head{margin-top:0}
+/* Report capture: keep the equipment prominent and the sync state readable
+   without adding another card. Expanded dates keep the full form width. */
+body[data-active-mode="tech"] .compact-report-header{grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:4px}
+body[data-active-mode="tech"] #reportFormTitle{grid-column:1/-1;overflow-wrap:anywhere}
+body[data-active-mode="tech"] #reportFormContext{grid-column:1;align-self:center;overflow-wrap:anywhere}
+body[data-active-mode="tech"] #reportDates{grid-column:2;max-width:14ch;align-self:center}
+body[data-active-mode="tech"] #reportDates[open]{grid-column:1/-1;max-width:none}
+body[data-active-mode="tech"] #reportDateStatus{grid-column:1/-1;line-height:1.4;min-height:1.4em;overflow-wrap:anywhere}
+/* Referencia móvil: reporte técnico. El azul identifica acciones, no estados de envío. */
+body[data-active-mode="tech"] #reportForm{
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+  color:var(--text);font-variant-numeric:tabular-nums;
+}
+body[data-active-mode="tech"] #reportForm :is(input,button,select,textarea){font-family:inherit}
+body[data-active-mode="tech"] #reportForm .compact-report-header{
+  border-inline-start:3px solid var(--brand);padding:2px 0 2px 13px;margin-block:4px 18px;
+}
+body[data-active-mode="tech"] #reportFormTitle{font-size:clamp(1.35rem,4.8vw,1.7rem);line-height:1.16;letter-spacing:-.025em;font-weight:700}
+body[data-active-mode="tech"] #reportForm :is(#reportFormContext,#reportDateStatus){color:var(--muted);font-weight:400}
+body[data-active-mode="tech"] #reportForm .form-section{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:none}
+body[data-active-mode="tech"] #reportForm .form-section>summary{font-weight:650;line-height:1.3;letter-spacing:-.012em}
+body[data-active-mode="tech"] #reportForm .form-section>summary small{color:var(--muted);font-weight:400;letter-spacing:normal}
+body[data-active-mode="tech"] #reportForm .report-circuit-heading{color:var(--brand-2);font-size:.85rem}
+body[data-active-mode="tech"] #reportForm .report-measure-grid input{font-size:1rem;background:var(--deep);color:var(--text);border-radius:10px}
+body[data-active-mode="tech"] #reportForm .report-primary-actions .primary{background:#285e99;color:white;border-color:transparent;font-weight:650}
+html[data-theme="dark"] body[data-active-mode="tech"] #reportForm .report-primary-actions .primary{background:#9bc3eb;color:#10223a}
+body[data-active-mode="tech"] #reportForm :focus-visible{outline:2px solid var(--brand-2);outline-offset:2px}
+
+/* Herramientas de campo: la misma jerarquía en el recorrido, el inventario y el seguimiento. */
+body[data-active-mode="tech"] :is(.client-journey,[data-view="worklists"],[data-view="worklist"],
+  [data-view="equipment"],[data-view="equipmentEditor"],[data-view="clientDevices"],[data-view="clientIssues"],
+  #worklistEditor,#faultModal,#faultDetailModal){
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;
+  --field-action:#285e99;--field-action-text:#fff;
+}
+html[data-theme="dark"] body[data-active-mode="tech"]{--field-dark-action:#9bc3eb;--field-dark-ink:#10223a}
+body[data-active-mode="tech"] :is(.client-journey,[data-view="worklists"],[data-view="worklist"],[data-view="equipment"],
+  [data-view="equipmentEditor"],[data-view="clientDevices"],[data-view="clientIssues"],#worklistEditor,#faultModal,#faultDetailModal)
+  :is(input,select,button,textarea){font-family:inherit}
+body[data-active-mode="tech"] :is(.client-journey,[data-view="worklists"],[data-view="worklist"],[data-view="equipment"],
+  [data-view="equipmentEditor"],[data-view="clientDevices"],[data-view="clientIssues"],#worklistEditor,#faultModal,#faultDetailModal)
+  h2{font-size:clamp(1.2rem,4.6vw,1.5rem);font-weight:700;letter-spacing:-.025em;line-height:1.2;overflow-wrap:anywhere}
+body[data-active-mode="tech"] :is(.client-journey,[data-view="worklists"],[data-view="equipment"],#worklistEditor,#faultModal,#faultDetailModal)
+  button.primary{background:var(--field-dark-action,var(--field-action));color:var(--field-dark-ink,var(--field-action-text));font-weight:650}
+body[data-active-mode="tech"] :is(#worklistTitle,[data-view="clientDevices"]>.section-head h2,[data-view="clientIssues"]>.section-head h2){
+  border-inline-start:3px solid var(--brand);padding-inline-start:10px;
+}
+body[data-active-mode="tech"] #worklistItems:not(:empty){gap:0;border:1px solid var(--line);background:var(--surface);border-radius:16px;overflow:hidden}
+body[data-active-mode="tech"] #worklistItems .equipment-card{margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;padding:12px}
+body[data-active-mode="tech"] #worklistItems .equipment-card + .equipment-card{border-top:1px solid var(--line)}
+body[data-active-mode="tech"] :is(#worklistItems,#equipmentList,#clientFaultList) :is(.card-copy,.fault-top h3){min-width:0;overflow-wrap:anywhere}
+body[data-active-mode="tech"] :is(#worklistItems,#equipmentList) .card-copy b{font-weight:650;line-height:1.3}
+body[data-active-mode="tech"] #clientFaultList .fault-description{line-height:1.5}
+body[data-active-mode="tech"] :is(#faultModal,#faultDetailModal,#worklistEditor) .sheet{background:var(--surface);border:1px solid var(--line)}
+body[data-active-mode="tech"] :is(#faultModal,#faultDetailModal) :is(textarea,select,input:not([type="file"])){background:var(--deep);color:var(--text);border-radius:10px}
+body[data-active-mode="tech"] #worklistItems .equipment-card:focus-visible{outline:2px solid var(--brand-2);outline-offset:-3px}
