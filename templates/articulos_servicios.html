@@ -11,11 +11,12 @@
   <script src="{{ url_for('static', filename='hsc_theme.js') }}"></script>
   <script defer src="{{ url_for('static', filename='hsc_inputs.js') }}"></script>
   {% include "_pwa_head.html" %}
+{% include "_billing_surfaces.html" %}
 </head>
 <body><main class="wrap">
   <div class="top"><div><h1>Artículos y servicios</h1><div class="muted">Tu catálogo rápido para facturación</div></div><div class="actions"><a class="btn" href="/facturacion">← Facturas</a><a class="btn primary" href="/facturas/nueva">Nueva factura</a></div></div>
-  <div id="msg" class="msg"></div>
-  <section class="card"><h2 id="formTitle">Nuevo artículo o servicio</h2><div class="grid">
+  <div id="msg" class="msg" role="status"></div>
+  <details class="card billing-catalog-editor" id="catalogEditor"><summary id="formTitle">Nuevo artículo o servicio</summary><div class="grid">
     <div><label>Código interno</label><input id="codigo" maxlength="50" placeholder="SERV-MANT-01"></div>
     <div><label>Nombre</label><input id="nombre" maxlength="80" placeholder="Mantenimiento preventivo"></div>
     <div class="wide"><label>Descripción para factura</label><input id="descripcion" placeholder="Servicio de mantenimiento preventivo..."></div>
@@ -25,7 +26,7 @@
     <div><label>Precio sin IVA</label><input id="precio" type="number" min="0" step="0.01" value="0"></div>
     <div><label>IVA</label><select id="iva"><option value="0.16">16%</option><option value="0.08">8%</option><option value="0">0%</option></select></div>
     <div><label>Estado</label><select id="activo"><option value="true">Activo</option><option value="false">Inactivo</option></select></div>
-  </div><div class="actions" style="margin-top:14px"><button id="guardar" class="btn primary">Guardar</button><button id="cancelar" class="btn" hidden>Cancelar edición</button></div></section>
+  </div><div class="actions" style="margin-top:14px"><button id="guardar" class="btn primary">Guardar</button><button id="cancelar" class="btn" hidden>Cancelar edición</button></div></details>
   <section class="card"><div class="top"><div><h2 style="margin:0">Catálogo</h2><span id="conteo" class="muted"></span></div><input id="buscar" style="max-width:430px" placeholder="Buscar por código, nombre, categoría o clave SAT..."></div>
     <div class="table"><table><thead><tr><th>Código</th><th>Nombre / descripción</th><th>Categoría</th><th>Clave SAT</th><th>Unidad</th><th>Precio</th><th>IVA</th><th>Estado</th><th></th></tr></thead><tbody id="body"></tbody></table></div>
   </section>
@@ -35,7 +36,7 @@ function message(ok,text){$('msg').className='msg show '+(ok?'ok':'err');$('msg'
 async function load(){const r=await fetch('/api/articulos?todos=1');const d=await r.json();if(!r.ok||!d.ok){message(false,d.error||'No se pudo cargar el catálogo');return}items=d.items||[];render()}
 function render(){const q=$('buscar').value.trim().toLowerCase();const shown=items.filter(x=>[x.codigo,x.nombre,x.descripcion,x.categoria,x.clave_sat].join(' ').toLowerCase().includes(q));$('conteo').textContent=`${shown.length} registros`;$('body').innerHTML=shown.map(x=>`<tr><td><b>${esc(x.codigo)}</b></td><td><b>${esc(x.nombre)}</b><div class="muted">${esc(x.descripcion)}</div></td><td>${esc(x.categoria)}</td><td>${esc(x.clave_sat)}</td><td>${esc(x.unidad_sat)}</td><td>${money(x.precio)}</td><td>${Math.round(Number(x.iva)*100)}%</td><td><span class="badge ${x.activo?'':'off'}">${x.activo?'Activo':'Inactivo'}</span></td><td><button class="btn" data-edit="${esc(x.codigo)}">Editar</button></td></tr>`).join('')||'<tr><td colspan="9" class="muted">No hay coincidencias.</td></tr>';$('body').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>edit(b.dataset.edit))}
 function values(){return{codigo:$('codigo').value,nombre:$('nombre').value,descripcion:$('descripcion').value,categoria:$('categoria').value,clave_sat:$('clave').value,unidad_sat:$('unidad').value,precio:$('precio').value,iva:$('iva').value,activo:$('activo').value==='true'}}
-function clear(){editing='';$('formTitle').textContent='Nuevo artículo o servicio';['codigo','nombre','descripcion','categoria','clave'].forEach(id=>$(id).value='');$('precio').value=0;$('iva').value='0.16';$('activo').value='true';$('codigo').disabled=false;$('cancelar').hidden=true}
-function edit(code){const x=items.find(i=>i.codigo===code);if(!x)return;editing=code;$('formTitle').textContent='Editar '+code;$('codigo').value=x.codigo;$('codigo').disabled=true;$('nombre').value=x.nombre;$('descripcion').value=x.descripcion;$('categoria').value=x.categoria;$('clave').value=x.clave_sat;$('unidad').value=x.unidad_sat;$('precio').value=x.precio;$('iva').value=String(x.iva);$('activo').value=String(x.activo);$('cancelar').hidden=false;scrollTo({top:0,behavior:'smooth'})}
+function clear(){editing='';$('catalogEditor').open=false;$('formTitle').textContent='Nuevo artículo o servicio';['codigo','nombre','descripcion','categoria','clave'].forEach(id=>$(id).value='');$('precio').value=0;$('iva').value='0.16';$('activo').value='true';$('codigo').disabled=false;$('cancelar').hidden=true}
+function edit(code){const x=items.find(i=>i.codigo===code);if(!x)return;$('catalogEditor').open=true;editing=code;$('formTitle').textContent='Editar '+code;$('codigo').value=x.codigo;$('codigo').disabled=true;$('nombre').value=x.nombre;$('descripcion').value=x.descripcion;$('categoria').value=x.categoria;$('clave').value=x.clave_sat;$('unidad').value=x.unidad_sat;$('precio').value=x.precio;$('iva').value=String(x.iva);$('activo').value=String(x.activo);$('cancelar').hidden=false;scrollTo({top:0,behavior:'smooth'})}
 $('guardar').onclick=async()=>{const method=editing?'PUT':'POST',url=editing?'/api/articulos/'+encodeURIComponent(editing):'/api/articulos';$('guardar').disabled=true;try{const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(values())});const d=await r.json();if(!r.ok||!d.ok){message(false,d.error||'No se pudo guardar');return}message(true,editing?'Artículo actualizado.':'Artículo agregado.');clear();await load()}catch(e){message(false,e.message)}finally{$('guardar').disabled=false}};$('cancelar').onclick=clear;$('buscar').oninput=render;load();
 </script></body></html>

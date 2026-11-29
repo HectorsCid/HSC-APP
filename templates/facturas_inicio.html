@@ -258,7 +258,8 @@
   {% include "_pwa_head.html" %}
 <script defer src="{{ url_for('static', filename='notifications.js', v='3') }}"></script>
 <link rel="stylesheet" href="/static/scheduled_email.css?v=2">
-<script src="/static/scheduled_email.js?v=4"></script>
+<script src="/static/scheduled_email.js?v=5"></script>
+{% include "_billing_surfaces.html" %}
 </head>
 <body class="billing-page">
 <svg class="icon-sprite" aria-hidden="true">
@@ -292,7 +293,7 @@
   </aside>
 
   <main class="wrap">
-    <div id="pageMsg" class="flash"></div>
+    <div id="pageMsg" class="flash" role="status"></div>
     <div class="row">
       <div>
         <div class="title">Facturación</div>
@@ -318,12 +319,12 @@
     </div>
 
     <div class="tabs">
-      <div id="tabEmitidas" class="tab active">Emitidas</div>
-      <div id="tabPolizas" class="tab">Pólizas</div>
-      <div id="tabRecibidas" class="tab">Recibidas</div>
-      <div id="tabBalance" class="tab">Balance</div>
-      <div id="tabPlantillas" class="tab">Plantillas</div>
-      <div id="tabClientes" class="tab">Clientes</div>
+      <button type="button" id="tabEmitidas" class="tab active">Emitidas</button>
+      <button type="button" id="tabPolizas" class="tab">Pólizas</button>
+      <button type="button" id="tabRecibidas" class="tab">Recibidas</button>
+      <button type="button" id="tabBalance" class="tab">Balance</button>
+      <button type="button" id="tabPlantillas" class="tab">Plantillas</button>
+      <button type="button" id="tabClientes" class="tab">Clientes</button>
     </div>
 
     <div class="card" id="panelEmitidas">
@@ -386,9 +387,9 @@
   </main>
 </div>
 
-<div id="scheduleModal" class="cm-backdrop" aria-modal="true" role="dialog">
+<div id="scheduleModal" aria-labelledby="scheduleDialogTitle" class="cm-backdrop" aria-modal="true" role="dialog">
   <div class="cm-card" role="document">
-    <div class="cm-head"><div class="cm-title">Programar factura mensual</div><button class="cm-close" id="scheduleClose" aria-label="Cerrar">×</button></div>
+    <div class="cm-head"><div class="cm-title" id="scheduleDialogTitle">Programar factura mensual</div><button class="cm-close" id="scheduleClose" aria-label="Cerrar">×</button></div>
     <div class="cm-body">
       <input id="scheduleId" type="hidden" />
       <div class="schedule-form-grid">
@@ -405,17 +406,17 @@
         <div><label for="scheduleSubject">Asunto</label><input id="scheduleSubject" class="cm-input" type="text" value="Factura HSC {folio}" /><div class="cm-hint">Puedes usar {folio} y {cliente}.</div></div>
         <div><label for="scheduleMessage">Mensaje</label><textarea id="scheduleMessage" class="cm-input" rows="6"></textarea></div>
       </div>
-      <div id="scheduleError" class="cm-hint" style="color:var(--danger)"></div>
+      <div id="scheduleError" class="cm-hint" role="status" style="color:var(--danger)"></div>
     </div>
     <div class="cm-actions"><button class="cm-btn cm-btn-ghost" id="scheduleCancel" type="button">Cancelar</button><button class="cm-btn cm-btn-primary" id="scheduleSave" type="button">Guardar programación</button></div>
   </div>
 </div>
 
 <!-- ===== Modal Cancelación SAT ===== -->
-<div id="cm" class="cm-backdrop" aria-modal="true" role="dialog">
+<div id="cm" aria-labelledby="cancelDialogTitle" class="cm-backdrop" aria-modal="true" role="dialog">
   <div class="cm-card" role="document">
     <div class="cm-head">
-      <div class="cm-title">Cancelación de CFDI</div>
+      <div class="cm-title" id="cancelDialogTitle">Cancelación de CFDI</div>
       <button class="cm-close" id="cmClose" aria-label="Cerrar">×</button>
     </div>
     <div class="cm-body">
@@ -564,9 +565,11 @@ if(arrivalParams.get('complemento') === '1'){
 
 ['Emitidas','Polizas','Recibidas','Balance','Plantillas','Clientes'].forEach(n=>{
   const tab = document.getElementById('tab'+n);
+  tab.setAttribute('aria-pressed',String(tab.classList.contains('active')));
   tab.onclick=()=>{
-    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t=>{t.classList.remove('active');t.setAttribute('aria-pressed','false');});
     tab.classList.add('active');
+    tab.setAttribute('aria-pressed','true');
     Object.values(panels).forEach(sel=>document.querySelector(sel).style.display='none');
     document.querySelector(panels[n]).style.display='block';
     activePanel = n;
@@ -809,7 +812,7 @@ async function refreshInvoiceStatus(button){
     const row=button.closest('tr');
     if(row){row.classList.remove('invoice-active','invoice-pending','invoice-canceled','invoice-rejected');row.classList.add(`invoice-${state.state}`);}
     await load();
-  }catch(error){button.innerHTML=previous;alert(error.message);}
+  }catch(error){button.innerHTML=previous;await billingNotice(error.message);}
   finally{button.disabled=false;}
 }
 
@@ -898,7 +901,7 @@ async function loadTemplates(){
     }).join('');
     list.querySelectorAll('[data-schedule-template]').forEach(button=>button.onclick=()=>openScheduleModal(button.dataset.scheduleTemplate));
     list.querySelectorAll('[data-delete-template]').forEach(button=>button.onclick=async()=>{
-      if(!confirm('¿Eliminar esta plantilla? No afecta las facturas ya emitidas.')) return;
+      if(!await quoteConfirm('¿Eliminar esta plantilla? No afecta las facturas ya emitidas.','Eliminar plantilla')) return;
       button.disabled=true;
       const response=await fetch(`/api/invoice-templates/${encodeURIComponent(button.dataset.deleteTemplate)}`,{method:'DELETE'});
       const result=await response.json();
@@ -982,7 +985,7 @@ async function loadSchedules(){
     list.querySelectorAll('[data-edit-schedule]').forEach(button=>button.onclick=()=>openScheduleModal('',invoiceSchedules.find(row=>String(row.id)===button.dataset.editSchedule)));
     list.querySelectorAll('[data-complete-schedule]').forEach(button=>button.onclick=async()=>{
       const row=invoiceSchedules.find(item=>String(item.id)===button.dataset.completeSchedule);
-      if(!row||button.disabled||!confirm(`¿Marcar como realizada la factura pendiente de «${row.name}»? Úsalo sólo si ya la hiciste por otro lado. No se timbrará ni se enviará nada. La siguiente fecha programada no cambia.`))return;
+      if(!row||button.disabled||!await quoteConfirm(`¿Marcar como realizada la factura pendiente de «${row.name}»? Úsalo sólo si ya la hiciste por otro lado. No se timbrará ni se enviará nada. La siguiente fecha programada no cambia.`,'Marcar como realizada'))return;
       button.disabled=true;button.textContent='Guardando…';
       try{
         const response=await fetch(`/api/invoice-schedules/${encodeURIComponent(row.id)}/complete`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({manual:true,expected_run_key:row.last_run_key||''})});
@@ -994,14 +997,14 @@ async function loadSchedules(){
     });
     list.querySelectorAll('[data-retry-schedule-email]').forEach(button=>button.onclick=async()=>{button.disabled=true;button.textContent='Enviando…';try{const response=await fetch(`/api/invoice-schedules/${encodeURIComponent(button.dataset.retryScheduleEmail)}/retry-email`,{method:'POST'});const result=await response.json();if(!response.ok||!result.ok)throw new Error(errorText(result.error));pageMsg.className=result.drive_backup?'flash ok':'flash err';pageMsg.textContent=result.drive_backup?'Correo enviado sin volver a timbrar.':'Correo enviado, pero Drive no confirmó el respaldo del estado.';loadSchedules();}catch(error){pageMsg.className='flash err';pageMsg.textContent=error.message;button.disabled=false;button.textContent='Reintentar correo';}});
     list.querySelectorAll('[data-toggle-schedule]').forEach(button=>button.onclick=async()=>{const row=invoiceSchedules.find(item=>String(item.id)===button.dataset.toggleSchedule);button.disabled=true;try{const result=await saveScheduleOverride(row,{active:!row.active});if(!result.drive_backup){pageMsg.className='flash err';pageMsg.textContent='El cambio quedó temporal, pero Drive no confirmó el respaldo. Intenta guardarlo otra vez.';}loadSchedules();}catch(error){pageMsg.className='flash err';pageMsg.textContent=error.message;button.disabled=false;}});
-    list.querySelectorAll('[data-delete-schedule]').forEach(button=>button.onclick=async()=>{if(!confirm('¿Eliminar esta programación? La plantilla y las facturas anteriores se conservan.'))return;button.disabled=true;const response=await fetch(`/api/invoice-schedules/${encodeURIComponent(button.dataset.deleteSchedule)}`,{method:'DELETE'});const result=await response.json();if(!response.ok||!result.ok){pageMsg.className='flash err';pageMsg.textContent=errorText(result.error);button.disabled=false;return;}if(!result.drive_backup){pageMsg.className='flash err';pageMsg.textContent='Se quitó temporalmente, pero Drive no confirmó el cambio. Puede reaparecer; inténtalo de nuevo.';}loadSchedules();});
+    list.querySelectorAll('[data-delete-schedule]').forEach(button=>button.onclick=async()=>{if(!await quoteConfirm('¿Eliminar esta programación? La plantilla y las facturas anteriores se conservan.','Eliminar programación'))return;button.disabled=true;const response=await fetch(`/api/invoice-schedules/${encodeURIComponent(button.dataset.deleteSchedule)}`,{method:'DELETE'});const result=await response.json();if(!response.ok||!result.ok){pageMsg.className='flash err';pageMsg.textContent=errorText(result.error);button.disabled=false;return;}if(!result.drive_backup){pageMsg.className='flash err';pageMsg.textContent='Se quitó temporalmente, pero Drive no confirmó el cambio. Puede reaparecer; inténtalo de nuevo.';}loadSchedules();});
   }catch(error){list.innerHTML=`<div class="empty-state">${escAttr(error.message)}</div>`;}
 }
 document.getElementById('scheduleSave').onclick=async event=>{
   const button=event.currentTarget;const error=document.getElementById('scheduleError');error.textContent='';button.disabled=true;button.textContent='Guardando…';
   const automatic=['auto_stamp','auto_stamp_email'].includes(scheduleMode.value);
   const existing=invoiceSchedules.find(s=>s.id===document.getElementById('scheduleId').value);
-  if(automatic&&existing?.mode!==scheduleMode.value&&!confirm('Esta opción podrá generar CFDI reales cada mes sin pedirte autorización en ese momento. ¿Confirmas que deseas guardar esta automatización?')){button.disabled=false;button.textContent='Guardar programación';return;}
+  if(automatic&&existing?.mode!==scheduleMode.value&&!await quoteConfirm('Esta opción podrá generar CFDI reales cada mes sin pedirte autorización en ese momento. ¿Confirmas que deseas guardar esta automatización?','Activar automatización')){button.disabled=false;button.textContent='Guardar programación';return;}
   const payload={id:document.getElementById('scheduleId').value,name:document.getElementById('scheduleName').value,template_id:document.getElementById('scheduleTemplate').value,day:Number(document.getElementById('scheduleDay').value),time:document.getElementById('scheduleTime').value,mode:scheduleMode.value,recipient:document.getElementById('scheduleRecipient').value,cc:document.getElementById('scheduleCc').value,subject:document.getElementById('scheduleSubject').value,message:document.getElementById('scheduleMessage').value,active:true,automatic_acknowledged:automatic};
   const selected=document.getElementById('schedulePolicy').selectedOptions[0];
   payload.policy_name=selected.value;payload.policy_client=selected.dataset.client||'';
@@ -1324,7 +1327,7 @@ cmConfirm.addEventListener('click', async ()=>{
       throw new Error(errorText(d.body || d.error || 'No se pudo cancelar la factura.'));
     }
     closeCancelModal();
-    alert(d.status_label||'La solicitud de cancelación fue enviada.');
+    await billingNotice(d.status_label||'La solicitud de cancelación fue enviada.','Estado de cancelación');
     load();
   }catch(err){
     cmErr.textContent = err.message || String(err);
@@ -1340,7 +1343,7 @@ if(arrivalParams.get('complemento') === '1' && arrivalParams.get('enviar_complem
     rfc:arrivalParams.get('rfc') || '', email:''});
 }
 </script>
-<script src="/static/billing_policies.js?v=8"></script>
+<script src="/static/billing_policies.js?v=9"></script>
 </body>
 </html>
 

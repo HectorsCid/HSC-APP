@@ -72,6 +72,7 @@
   @media(max-width:720px){.top{align-items:flex-start;flex-direction:column}.top .actions{width:100%}.top .actions .btn{flex:1}.wrap{padding:12px}.card{padding:13px}}
 </style>
   {% include "_pwa_head.html" %}
+{% include "_billing_surfaces.html" %}
 </head>
 <body>
 <div class="wrap">
@@ -92,7 +93,7 @@
     </div>
   </div>
 
-  <div id="msg" class="flash"></div>
+  <div id="msg" class="flash" role="status"></div>
 
   <section class="card" aria-label="Seleccionar facturas">
     <h3 class="section-title" id="invoiceStepTitle">1 · Elige la factura</h3>
@@ -208,7 +209,7 @@
     <div class="balance-note" id="selectionTotal" aria-live="polite">Total del pago: $0.00 MXN</div>
     <div id="samePaymentBox" hidden><label><input id="samePayment" type="checkbox"> Confirmo que los complementos seleccionados corresponden al mismo pago recibido, no a depósitos distintos.</label></div>
     <div class="actions" style="margin-top:12px">
-      <button id="btnCrear" class="btn btn-ok" type="button" disabled>💳 Crear complemento</button>
+      <button id="btnCrear" class="btn btn-ok" type="button" disabled>Revisar complemento</button>
       <a id="lnkVerPDF" class="btn" style="display:none" target="_blank">📄 Ver REP PDF</a>
       <a id="lnkVerXML" class="btn" style="display:none" target="_blank">🧩 Ver REP XML</a>
     </div>
@@ -428,9 +429,12 @@ $('btnCrear').onclick = async () => {
   if(selectedInvoices.size){
     body.documents=Array.from(selectedInvoices.values(),entry=>({invoice_id:entry.invoice.id,amount:Number(entry.amount)}));
     if(body.documents.some(doc=>!Number.isFinite(doc.amount) || doc.amount<=0)){msg(false,'Revisa el importe aplicado a cada factura.');return;}
-    if(!confirm(`Se timbrará ${replacementId?'UN sustituto relacionado con el REP anterior':'UN complemento'} para ${body.documents.length} factura(s), por ${money(body.documents.reduce((sum,doc)=>sum+doc.amount,0))}. ¿Continuar?`))return;
+
   }
 
+  const reviewCount=body.documents?.length || 1;
+  const reviewAmount=body.documents ? body.documents.reduce((sum,doc)=>sum+doc.amount,0) : body.amount;
+  if(!await quoteConfirm(`Se timbrará un ${replacementId?'complemento sustituto':'complemento de pago'} para ${reviewCount} factura(s) por ${money(reviewAmount)}. Revisa el importe antes de confirmar.`, 'Confirmar timbrado'))return;
   // antirrebote UI
   const btn = $('btnCrear');
   $('amount').classList.remove('invalid');
@@ -445,17 +449,17 @@ $('btnCrear').onclick = async () => {
     if(r.ok && data.ok){
       submissionUncertain=true;
       const priorReps=data.replaces || (data.replaces_id?[{id:data.replaces_id,uuid:data.replaces_uuid}]:[]);
-      if(priorReps.length && confirm(`Sustituto timbrado: ${data.uuid}.\n¿Solicitar la cancelación de ${priorReps.length} REP anterior(es) con motivo 01? Puede requerir aceptación del cliente.`)){
+      if(priorReps.length && await quoteConfirm(`Sustituto timbrado: ${data.uuid}.\n¿Solicitar la cancelación de ${priorReps.length} REP anterior(es) con motivo 01? Puede requerir aceptación del cliente.`, 'Solicitar cancelación')){
         const results=[];
         for(const prior of priorReps){try{
           btn.innerHTML='<span class="spin"></span> Solicitando cancelaciones…';msg(true,`Sustituto emitido. Solicitando cancelación ${results.length+1} de ${priorReps.length}…`);
           const cancellation=await fetch(`/api/invoices/${encodeURIComponent(prior.id)}/cancel`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({motive:'01',uuid:prior.uuid,substitution_folio:data.uuid})});
           const status=await cancellation.json();if(!cancellation.ok || !status.ok)throw new Error(errorText(status.error));results.push(`${prior.uuid}: ${status.status_label}`);
         }catch(error){results.push(`${prior.uuid}: no confirmado — ${error.message}`);}}
-        alert(`Sustituto YA emitido: ${data.uuid}. No lo vuelvas a generar.\n${results.join('\n')}\nConsulta cada cancelación en la lista para continuar las pendientes.`);
+        await billingNotice(`Sustituto YA emitido: ${data.uuid}. No lo vuelvas a generar.\n${results.join('\n')}\nConsulta cada cancelación en la lista para continuar las pendientes.`);
       }
       const drive = data.warning ? 'fail' : 'ok';
-      if(data.warning){alert(`${data.warning}\nUUID del complemento: ${data.uuid || ''}`);}
+      if(data.warning){await billingNotice(`${data.warning}\nUUID del complemento: ${data.uuid || ''}`);}
       const arrival = new URLSearchParams({complemento:'1', drive,
         parcialidad:String(data.partiality_number || ''), enviar_complemento:data.id,
         cliente:cachedInvoice?.customer?.legal_name || '', rfc:cachedInvoice?.customer?.tax_id || ''});
@@ -490,7 +494,7 @@ async function loadReplacementContext(ids){
       $('pay_date').value=(data.date || '').slice(0,16);$('payment_form').value=data.payment_form;$('reference').value=data.reference || '';
       const bank=data.payer_bank_rfc || '';const known=Array.from($('payer_bank').options).some(option=>option.value===bank);$('payer_bank').value=known?bank:'other';$('payer_bank_rfc').value=bank;$('payer_bank').onchange();
       msg(true,`Sustituyendo ${ids.length} REP. Sus facturas cubiertas aparecen aquí. El nuevo relacionará todos los anteriores; después podrás solicitar cancelar cada uno.`);
-      $('candidateStatus').textContent='Modo corrección: revisa importes, fecha, forma de pago y banco.';$('btnCrear').textContent='Crear sustituto';
+      $('candidateStatus').textContent='Modo corrección: revisa importes, fecha, forma de pago y banco.';$('btnCrear').textContent='Revisar sustituto';
     }catch(error){msg(false,error.message);if(!replacementId){$('btnBuscar').disabled=false;$('loadPending').disabled=false;$('invoiceMonth').disabled=false;$('invoiceClient').disabled=false;}}
     finally{lock=false;renderSelected();}
 }

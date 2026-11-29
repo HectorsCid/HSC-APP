@@ -16,7 +16,7 @@ const requests = [], alerts = [];
 let reloads = 0;
 const context = vm.createContext({
   fetch: async (...args) => {requests.push(args);return {ok:response.ok,json:async()=>response};},
-  alert: message => alerts.push(message),
+  billingNotice: async message => alerts.push(message),
   errorText: value => value,
   load: async () => {reloads++;},
 });

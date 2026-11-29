@@ -1,0 +1,28 @@
+.billing-page .panel-head{align-items:center;flex-wrap:wrap;padding:.65rem .5rem .9rem}
+.billing-page .panel-head h2{font-size:1.12rem;font-weight:650}
+.billing-page .panel-head .pill{font-weight:400}
+.billing-page .summary-box,.billing-page .balance-section,.billing-page .client-detail{overflow-wrap:anywhere;min-width:0}
+.billing-page .summary-box.result,.billing-page .client-item.active{border-inline-start:3px solid var(--brand)}
+.billing-page .schedule-section{padding-top:1rem;margin-top:1rem}
+.billing-page .policy-tile,.billing-page .policy-actions button{text-align:start}
+.billing-page .mini-actions,.billing-page .schedule-actions,.billing-page .client-doc-actions{flex-wrap:wrap}
+.billing-page .tabs .tab{font:inherit;font-weight:650;cursor:pointer}
+:is(.cm-backdrop,.template-backdrop) > :is(.cm-card,.template-dialog),.policy-sheet,#policyMail{max-height:90dvh;overflow:auto;overscroll-behavior:contain;border-radius:16px}
+:is(.cm-actions,.template-dialog .actions){flex-wrap:wrap}
+.policy-sheet header,#policyMail .cm-head,.cm-backdrop .cm-head{gap:.6rem}
+.cm-title,.modal-summary strong,.cm-kv,.policy-sheet label,.policy-sheet small{overflow-wrap:anywhere}
+.billing-page :focus-visible,.template-dialog :focus-visible,.quote-confirm :focus-visible{outline:2px solid var(--brand,#3681c3);outline-offset:2px}
+.billing-catalog-editor summary{font-weight:650;cursor:pointer;padding:.35rem 0}
+[data-form-error]:not(:empty){border-inline-start:3px solid var(--danger,#bb4855);padding:.5rem .7rem}
+.billing-page #panelBalance .summary-box.warn{border-inline-start:3px solid #c58a34}
+.billing-page #panelRecibidas .summary-box:last-child{border-inline-start:3px solid var(--brand)}
+.billing-page .client-item.active strong,.billing-page .policy-actions button:hover strong{text-decoration:underline;text-underline-offset:.2em}
+.billing-page .schedule-section .schedule-row{border-inline-start:3px solid var(--brand)}
+.billing-page .schedule-section .schedule-row.paused{border-inline-start-color:var(--muted)}
+@media(max-width:680px){
+ .cm-actions button,.template-dialog .actions button,.policy-sheet button,.billing-catalog-editor button{min-height:44px}
+ .billing-page .balance-kpis,.billing-page .client-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cm-card input,.cm-card select,.template-dialog input,.template-dialog select,.policy-sheet input,.policy-sheet select{max-width:100%;font-size:16px}
+ .billing-page .balance-toolbar{width:100%}
+ .billing-page .client-doc-actions{grid-column:1/-1;grid-row:auto;flex-direction:row;justify-content:flex-start}
+}

@@ -16,7 +16,7 @@ class Element {
 const elements=new Map();
 const get=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
 let invoices={a:{id:'a',folio:'10',payment_method:'PPD',remaining_balance:116,next_partiality_number:1,customer:{tax_id:'AAA010101AAA',legal_name:'Cliente',tax_system:'601',zip:'76116'}},b:{id:'b',folio:'11',payment_method:'PPD',remaining_balance:232,next_partiality_number:2,customer:{tax_id:'AAA010101AAA',legal_name:'Cliente',tax_system:'601',zip:'76116'}},c:{id:'c',remaining_balance:116,payment_method:'PPD',customer:{tax_id:'BBB010101BBB'}}};
-const ctx=vm.createContext({console,URLSearchParams,Map,Date,Number,Array,Option:class extends Element {constructor(text,value){super();this.textContent=text;this.value=value;}},document:{getElementById:get,createElement:()=>new Element(),createTextNode:text=>({textContent:text}),documentElement:{dataset:{theme:'light'}}},location:{search:''},localStorage:{setItem(){}},confirm:()=>false,fetch:async url=>({ok:true,json:async()=>url.includes('/info/')?invoices[url.split('/').pop()]:{ok:true,data:[]}})});
+const ctx=vm.createContext({console,URLSearchParams,Map,Date,Number,Array,Option:class extends Element {constructor(text,value){super();this.textContent=text;this.value=value;}},document:{getElementById:get,createElement:()=>new Element(),createTextNode:text=>({textContent:text}),documentElement:{dataset:{theme:'light'}}},location:{search:''},localStorage:{setItem(){}},quoteConfirm:async()=>false,fetch:async url=>({ok:true,json:async()=>url.includes('/info/')?invoices[url.split('/').pop()]:{ok:true,data:[]}})});
 const source=fs.readFileSync('templates/pago_complemento.html','utf8').match(/<script>\s*const msg[\s\S]*?<\/script>/)[0].replace(/^<script>|<\/script>$/g,'');
 vm.runInContext(source,ctx);
 (async()=>{
@@ -25,6 +25,13 @@ vm.runInContext(source,ctx);
   assert.equal(get('invoicePicker').hidden,true);
   assert.equal(get('paymentDetails').hidden,false);
   assert.equal(vm.runInContext('selectedInvoices.size',ctx),1);
+  let reviewed='',writes=0;
+  const originalFetch=ctx.fetch;
+  ctx.fetch=async(url,opts)=>{if(opts?.method==='POST')writes++;return originalFetch(url,opts);};
+  ctx.quoteConfirm=async(message)=>{reviewed=message;return false;};
+  await get('btnCrear').click();
+  assert.match(reviewed,/116/);
+  assert.equal(writes,0,'Cancelar la revisión no debe crear un complemento');
   get('changeInvoice').click();
   assert.equal(get('btnCrear').disabled,true);
   await vm.runInContext("selectInvoice('b')",ctx);
@@ -46,7 +53,7 @@ vm.runInContext(source,ctx);
   console.log('OK: selección, total, sobrepago, cliente diferente y quitar todas');
   elements.clear();
   const calls=[],alerts=[];
-  const replacement=vm.createContext({...ctx,location:{search:'?replacement_id=old'},confirm:()=>true,alert:text=>alerts.push(text),fetch:async(url,options)=>{
+  const replacement=vm.createContext({...ctx,location:{search:'?replacement_id=old'},quoteConfirm:async()=>true,billingNotice:async text=>alerts.push(text),fetch:async(url,options)=>{
     calls.push({url,body:options?.body && JSON.parse(options.body)});
     return {ok:true,status:200,json:async()=>url.includes('/replacement/')?{ok:true,uuid:'old-uuid',documents:[{invoice:invoices.a,amount:58}],date:'2026-10-09T10:00:00',payment_form:'03'}:
       url.includes('/crear')?{ok:true,id:'new',uuid:'new-uuid',replaces_id:'old',replaces_uuid:'old-uuid'}:{ok:true,status_label:'Cancelación en proceso'}};
@@ -65,7 +72,7 @@ vm.runInContext(source,ctx);
   console.log('OK: corrección precargada, facturas fijas, sustituto y cancelación 01, envío por correo');
   elements.clear();
   const groupCalls=[];
-  const group=vm.createContext({...ctx,location:{search:''},confirm:()=>true,alert:()=>{},fetch:async(url,options)=>{
+  const group=vm.createContext({...ctx,location:{search:''},quoteConfirm:async()=>true,billingNotice:async()=>{},fetch:async(url,options)=>{
     groupCalls.push({url,body:options?.body && JSON.parse(options.body)});
     return {ok:true,status:200,json:async()=>url.includes('replacement-context')?{ok:true,documents:[{invoice:invoices.a,amount:58},{invoice:invoices.b,amount:116}],date:'2026-09-17T12:00:00',payment_form:'03'}:
       url.includes('/crear')?{ok:true,id:'new-group',uuid:'new-group-uuid',replaces:[{id:'old1',uuid:'uuid1'},{id:'old2',uuid:'uuid2'},{id:'old3',uuid:'uuid3'}]}:

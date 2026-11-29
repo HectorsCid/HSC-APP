@@ -11,6 +11,11 @@ window.HscPolicies=(()=>{
   }
   const post=(url,body)=>api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const path=()=>base+'/'+enc(key);
+  function formError(form,message){
+    let note=form.querySelector('[data-form-error]');
+    if(!note){note=document.createElement('p');note.dataset.formError='';note.setAttribute('role','alert');form.append(note);}
+    note.textContent=message;
+  }
   const text=(host,msg)=>{host.textContent=msg;};
   function cards(){
     const q=document.querySelector('#q').value.trim().toLowerCase();
@@ -111,7 +116,7 @@ window.HscPolicies=(()=>{
       const bind=(sel,send)=>{const form=detail.querySelector(sel);form.onsubmit=async ev=>{
         ev.preventDefault();const b=form.querySelector('button'),id=key; b.disabled=true;
         const data=new FormData(form);data.set('policy',selected);
-        try{await send(data);if(id===key)await open(id);}catch(err){alert(err.message);}finally{b.disabled=false;}
+        try{await send(data);if(id===key)await open(id);}catch(err){formError(form,err.message);}finally{b.disabled=false;}
       };};
       bind('#annualOrder',data=>api(path()+'/oc-anual',{method:'POST',body:data}));
     }
@@ -121,24 +126,26 @@ window.HscPolicies=(()=>{
     detail.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
     report.onsubmit=async ev=>{
       ev.preventDefault();const p=new URLSearchParams(new FormData(report)),b=report.querySelector('button');
-      if(!p.get('desde')||!p.get('hasta')||p.get('desde')>p.get('hasta')){alert('Selecciona el mes inicial y final en orden.');return;}
+      if(!p.get('desde')||!p.get('hasta')||p.get('desde')>p.get('hasta')){formError(report,'El mes final debe ser igual o posterior al inicial.');return;}
+      formError(report,'');
       b.disabled=true;b.textContent='Preparando relación…';
       try{
         const res=await fetch(report.action+'?'+p);
         if(!res.ok||!res.headers.get('Content-Type')?.includes('text/csv'))throw Error((await res.json().catch(()=>({}))).error||'No se pudo descargar la relación.');
         const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');
         a.href=url;a.download='Relación '+c.name+' '+p.get('desde')+' a '+p.get('hasta')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-      }catch(err){alert(err.message);}finally{b.disabled=false;b.textContent='Descargar CSV para Excel';}
+      }catch(err){formError(report,err.message);}finally{b.disabled=false;b.textContent='Descargar CSV para Excel';}
     };
     if(contract)detail.querySelector('#policyRules').onsubmit=async ev=>{
       ev.preventDefault();const f=ev.target,d=new FormData(f),id=key;
       try{await post(path()+'/contract-rules',{...Object.fromEntries(d),policy:selected,scope:annual?'year':d.get('scope'),signed:!!annual||d.has('signed'),previous:d.has('previous'),auto:d.has('auto')});if(key===id)await open(id);}
-      catch(err){alert(err.message);}
+      catch(err){formError(f,err.message);}
     };
     detail.querySelectorAll('[data-link]').forEach(b=>b.onclick=()=>edit(all.find(i=>i.id===b.dataset.link)));
     detail.querySelectorAll('[data-mail]').forEach(b=>b.onclick=()=>compose(all.find(i=>i.id===b.dataset.mail)));
   }
   function dialog(title,html){
+    mail.setAttribute('aria-label',title);
     mail.innerHTML=`<div class="cm-head"><strong>${e(title)}</strong><button class="btn" data-close>Cerrar</button></div><div class="cm-body">${html}<p role="status"></p></div>`;
     mail.querySelector('[data-close]').onclick=()=>mail.close();
     if(!mail.open)mail.showModal();

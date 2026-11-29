@@ -112,9 +112,10 @@
 </style>
   {% include "_pwa_head.html" %}
 <link rel="stylesheet" href="/static/scheduled_email.css?v=2">
-<script src="/static/scheduled_email.js?v=4"></script>
+<script src="/static/scheduled_email.js?v=5"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='invoice_entry.css') }}">
 <script defer src="{{ url_for('static', filename='quote_client_picker.js', v=2) }}"></script>
+{% include "_billing_surfaces.html" %}
 </head>
 <body data-billing-environment="{{ facturama_environment|default('sandbox') }}">
   <div class="wrap">
@@ -266,9 +267,9 @@
     {{ clientes | tojson | safe }}
   </script>
 
-  <div class="template-backdrop" id="templateModal" role="dialog" aria-modal="true">
+  <div class="template-backdrop" id="templateModal" aria-labelledby="saveTemplateTitle" role="dialog" aria-modal="true">
     <div class="template-dialog">
-      <h2>Guardar plantilla</h2>
+      <h2 id="saveTemplateTitle">Guardar plantilla</h2>
       <p>Conservará receptor, conceptos, impuestos y condiciones. No se timbrará nada.</p>
       <label for="templateName">Nombre para identificarla</label>
       <input id="templateName" maxlength="80" placeholder="Ej. Mantenimiento mensual Bticino">
@@ -284,7 +285,7 @@
         <div class="concept-description"><label for="conceptDescription">Descripción</label><textarea id="conceptDescription" rows="3" placeholder="Describe el trabajo facturado…" autocapitalize="sentences" spellcheck="true"></textarea></div>
         <div><label for="conceptQuantity">Cantidad</label><input id="conceptQuantity" type="number" inputmode="decimal" step="0.01" min="0.01" value="1"></div>
         <div><label for="conceptPrice">Precio unitario</label><input id="conceptPrice" type="number" inputmode="decimal" step="0.01" min="0" placeholder="$0.00"></div>
-        <div id="conceptComposerError" class="modal-error concept-add"></div>
+        <div id="conceptComposerError" class="modal-error concept-add" role="status"></div>
         <div class="concept-add actions"><button id="cancelConceptComposer" class="btn" type="button">Cancelar</button><button id="btnAgregar" class="btn btn-primary" type="button"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Agregar servicio</button></div>
       </div>
     </div>
@@ -1591,7 +1592,7 @@
     const uni= document.getElementById('pzUni').value.trim() || 'E48';
     const pre= Number(document.getElementById('pzPrecio').value||0);
     const iva= Number(document.getElementById('pzIVA').value||0);
-    if(!d){ alert('Descripción requerida'); return; }
+    if(!d){const input=document.getElementById('pzDesc');input.focus();input.setCustomValidity('Escribe la descripción del servicio.');input.reportValidity();input.setCustomValidity('');return;}
     const u = loadUser();
     u.push({ descripcion:d, clave_prod_serv:cps, clave_unidad:uni, precio_unitario:pre, cantidad:1, tasa_iva:iva });
     saveUser(u);
