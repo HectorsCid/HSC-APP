@@ -99,6 +99,23 @@ def mark_read(item_id, role="admin", client_id="", user_id=""):
         return found, _write(state) if found else True
 
 
+def mark_many_read(item_ids, role='admin', client_id='', user_id=''):
+    ids = set(item_ids)
+    with LOCK:
+        state = _read()
+        changed = 0
+        for row in state.get('items', []):
+            if row['id'] not in ids or not visible(row, role, client_id, user_id):
+                continue
+            if user_id in row.get('read_by', []) or ('read_by' not in row and row.get('read')):
+                continue
+            row.setdefault('read_by', []).append(user_id)
+            changed += 1
+        if changed:
+            _write(state)
+        return changed
+
+
 def delete_for_user(item_ids, role='admin', client_id='', user_id=''):
     with LOCK:
         state=_read()

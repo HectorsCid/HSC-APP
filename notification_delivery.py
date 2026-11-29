@@ -389,6 +389,15 @@ def read(item_id):
     return jsonify(ok=found), 200 if found else 404
 
 
+@bp.post('/read-many')
+def read_many():
+    payload = request.get_json(silent=True)
+    ids = payload.get('ids') if isinstance(payload, dict) else None
+    if not isinstance(ids, list) or len(ids) > 2000 or any(not isinstance(i, str) for i in ids):
+        return jsonify(ok=False, error='Lista de avisos no válida.'), 400
+    return jsonify(ok=True, changed=notices.mark_many_read(ids, **identity()))
+
+
 @bp.post('/test')
 def test():
     endpoint = (request.get_json(silent=True) or {}).get('endpoint')

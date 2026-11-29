@@ -41,6 +41,21 @@ class NotificationsTest(unittest.TestCase):
         admin_id=notices.snapshot()['items'][0]['id']
         self.assertEqual(self.client.post(f'/api/operaciones/avisos/{admin_id}/read').status_code,404)
 
+    def test_bulk_read_keeps_other_users_and_new_notices_unread(self):
+        for title in ('Uno','Dos','Nuevo'):
+            notices.publish(title,'prueba')
+        ids = [r['id'] for r in notices.snapshot()['items'] if r['title'] != 'Nuevo']
+        route='/api/operaciones/avisos/read-many'
+        self.assertEqual(self.client.post(route,json={'ids':ids}).status_code,401)
+        self.login('client','otro','A')
+        self.assertEqual(self.client.post(route,json={'ids':ids}).get_json()['changed'],0)
+        self.login()
+        self.assertEqual(self.client.post(route,json={'ids':ids}).get_json()['changed'],2)
+        self.assertEqual(self.client.post(route,json={'ids':ids}).get_json()['changed'],0)
+        state=notices.snapshot(user_id='owner')
+        self.assertEqual((len(state['items']),state['unread']),(3,1))
+        self.assertEqual(notices.snapshot(user_id='otro-admin')['unread'],3)
+
     def test_legacy_authenticated_owner_and_anonymous(self):
         self.assertEqual(self.client.get('/api/operaciones/avisos').status_code,401)
         with self.client.session_transaction() as session:
