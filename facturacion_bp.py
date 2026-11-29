@@ -1333,6 +1333,22 @@ def _decode_facturama_file(data):
         raise ValueError("Facturama devolvió un archivo inválido") from exc
 
 
+def quote_invoice_links():
+    """Only explicit links from confirmed stamps, never inferred from client or amount."""
+    links = {}
+    for entry in list(_load_stamp_registry().values()):
+        if not isinstance(entry, dict) or entry.get("state") != "completed":
+            continue
+        result = entry.get("result") or {}
+        if not isinstance(result, dict) or result.get("environment") == "sandbox":
+            continue
+        source = str(result.get("source_quote_id") or "").strip()
+        invoice = str(result.get("invoice_id") or "").strip()
+        if source and invoice and result.get("ok") and _valid_cfdi_uuid(result.get("uuid")):
+            links[source] = invoice
+    return links
+
+
 def _invoice_pdf_metadata(inv_id):
     """Recupera los datos comerciales que no forman parte del XML del SAT."""
     wanted = str(inv_id or "")

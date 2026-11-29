@@ -5914,12 +5914,16 @@ def api_cotizaciones_list():
         except Exception:
             pass
     deliveries = read_email_deliveries()
+    from facturacion_bp import quote_invoice_links
+    invoices = quote_invoice_links() if items else {}
     enriched = []
     for item in items:
         if not isinstance(item, dict):
             continue
         qid = str(item.get("id") or item.get("folio") or item.get("numero") or "").strip()
-        enriched.append({**item, "email_delivery": delivery_status("cotizacion", qid, deliveries)})
+        source = str(item.get("quote_id") or qid).strip()
+        enriched.append({**item, "linked_invoice_id": invoices.get(source),
+                         "email_delivery": delivery_status("cotizacion", qid, deliveries)})
     return jsonify(enriched), 200
 
 

@@ -105,6 +105,21 @@
       .top>.actions{width:100%}
       .wrap{padding:12px}.card{padding:12px}.table-wrap{max-height:none;overflow:visible}tbody tr{grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:14px 12px}tbody td:nth-child(1){grid-column:1;grid-row:1}tbody td:nth-child(2){grid-column:1;grid-row:2}tbody td:nth-child(3){grid-column:2;grid-row:1}tbody td:nth-child(4){grid-column:2;grid-row:2}tbody td:nth-child(5){grid-column:1/-1;grid-row:3}.summary-cell{max-width:none}tbody td:nth-child(6){grid-column:1/-1;grid-row:4}.table-actions{max-width:none;grid-template-columns:repeat(3,minmax(0,1fr)) 40px}.table-actions .btn{min-height:40px}.channel-grid{grid-template-columns:1fr}
     }
+  #tabla .quote-row{grid-template-columns:minmax(0,1fr) 90px 110px minmax(190px,240px)}
+    #tabla .quote-row td:nth-child(3),#tabla .quote-row td:nth-child(5){display:none}
+    #tabla .quote-row .table-actions{grid-template-columns:1fr 1fr 36px;align-items:center}
+    .quote-title{font-size:1rem;font-weight:650;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+    .quote-title:hover{text-decoration:underline}
+    .quote-row .muted{font-weight:400;margin-top:4px}
+    .quote-done{color:var(--ok-flash-ink);font-size:.81rem;text-align:center}
+    #tabla .quote-row .btn-share{background:#126762;color:white}
+    #lnkNueva{background:#155fc4;color:white}
+    @media(max-width:800px){
+      #tabla .quote-row{grid-template-columns:minmax(0,1fr) auto}
+      #tabla .quote-row td:nth-child(4){grid-area:1/2}
+      #tabla .quote-row td:nth-child(2){grid-area:2/1}
+      #tabla .quote-row td:last-child{grid-area:3/1/auto/span 2}
+    }
   </style>
   <link rel="stylesheet" href="{{ url_for('static', filename='commerce_theme.css', v='1') }}">
   <script defer src="{{ url_for('static', filename='hsc_inputs.js') }}"></script>
@@ -145,7 +160,7 @@
         <button id="tabBorradores" class="btn" type="button">Borradores</button>
       </div>
       <div class="row">
-        <input id="q" type="search" class="grow" placeholder="Buscar por cliente, folio o concepto…" />
+        <input id="q" type="search" class="grow" placeholder="Buscar trabajo, cliente, lote o folio…" />
         <button id="btnReload" class="btn" type="button"><svg class="line-icon" aria-hidden="true"><use href="#c-refresh"/></svg>Actualizar</button>
       </div>
 
@@ -394,8 +409,8 @@
         return;
       }
       tbody.innerHTML = list.map(it => `
-        <tr>
-          <td>${it.nombre_borrador
+        <tr class="${it.borrador ? 'draft-row' : 'quote-row'}">
+          <td>${!it.borrador ? `<a class="quote-title" href="${escapeHTML(/^(https?:\/\/|\/(?!\/))/i.test(it.view_url)?it.view_url:`/cotizaciones/${encodeURIComponent(it.id)}`)}" target="_blank" rel="noopener">${escapeHTML(it.nombre_borrador || `Cotización ${it.folio || it.id}`)}</a><div class="muted">${[it.cliente,it.sucursal,it.folio].filter(Boolean).map(escapeHTML).join(' · ')}</div>` : it.nombre_borrador
             ? `<strong>${escapeHTML(it.nombre_borrador)}</strong><div class="muted">${escapeHTML(it.cliente||'')}${it.sucursal ? ` · ${escapeHTML(it.sucursal)}` : ''}</div>`
             : `${escapeHTML(it.cliente||'')}${it.sucursal ? `<div class="muted">${escapeHTML(it.sucursal)}</div>` : ''}`}</td>
           <td>${escapeHTML(fmtDate(it.fecha)||'')}</td>
@@ -410,11 +425,11 @@
                   <button class="btn btn-danger" type="submit">${lineIcon('trash')}Eliminar</button>
                 </form>
               ` : `
-                <a class="btn" title="Ver o reimprimir PDF" href="${it.view_url}" target="_blank">${lineIcon('file')}PDF</a>
-                <a class="btn btn-action-main" href="${it.facturar_url}">${lineIcon('file')}Facturar</a>
-                <button class="btn btn-share ${it.email_delivery?.sent?'btn-sent':''}" type="button" data-quote-share="${escapeHTML(String(it.id))}" title="${it.email_delivery?.sent?'Ya se envió por correo; puedes volver a enviarla o usar WhatsApp':'Enviar por correo o WhatsApp'}">${lineIcon(it.email_delivery?.sent?'check':'external')}${it.email_delivery?.sent?'Enviado':'Enviar'}</button>
+                ${it.email_delivery?.sent ? '<span class="quote-done">✓ Enviada</span>' : `<button type="button" class="btn btn-share" data-quote-share="${escapeHTML(it.id)}">Enviar</button>`}
+                <a class="btn ${it._raw.linked_invoice_id?'quote-done':''}" href="${it._raw.linked_invoice_id?'/api/invoices/'+encodeURIComponent(it._raw.linked_invoice_id)+'/pdf':it.facturar_url}" ${it._raw.linked_invoice_id?'target="_blank" rel="noopener"':''}>${it._raw.linked_invoice_id?'✓ Facturada':'Facturar'}</a>
                 <button class="btn quote-more" type="button" data-quote-more="${escapeHTML(String(it.id))}" aria-label="Más acciones" aria-expanded="false">···</button>
                 <div class="quote-menu" data-quote-menu="${escapeHTML(String(it.id))}">
+                  ${it.email_delivery?.sent ? `<button type="button" class="btn" data-quote-share="${escapeHTML(it.id)}">Reenviar</button>` : ''}
                   <a class="btn" href="/cotizaciones/${encodeURIComponent(it.id)}/editar" onclick="return confirm('¿Corregir esta cotización conservando el mismo folio? Al generar el PDF se reemplazará la versión anterior.');">${lineIcon('edit')}Corregir</a>
                   <a class="btn" href="/cotizaciones/${encodeURIComponent(it.id)}/duplicar">${lineIcon('copy')}Duplicar</a>
                   <button class="btn" type="button" data-quote-docs="${escapeHTML(String(it.id))}" title="Documentos para la factura">${lineIcon('folder')}Archivos</button>
@@ -809,7 +824,8 @@
       const source = currentData();
       if(!term) { renderRows(source); return; }
       const f = source.filter(it => {
-        return [it.nombre_borrador, it.cliente, it.sucursal, it.folio, it.resumen].some(v => String(v||'').toLowerCase().includes(term));
+        const searchable = [it.nombre_borrador,it.cliente,it.sucursal,it.folio,it.resumen].join(' ').toLowerCase();
+        return term.split(/\s+/).every(word=>searchable.includes(word));
       });
       renderRows(f);
     });
