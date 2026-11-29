@@ -27,17 +27,27 @@ window.HscPolicies=(()=>{
   }
   function back(){++seq;key='';model=null;selected='';year='';list.hidden=false;detail.hidden=true;detail.replaceChildren();document.querySelector('#policyBack').hidden=true;}
   document.querySelector('#policyBack').onclick=()=>{const id=key;back();[...list.querySelectorAll('[data-key]')].find(b=>b.dataset.key===id)?.focus();};
+  let requested=null;
   async function show(force=false){
     const n=++view;
     try{
       if(!directory||force){text(list,'Cargando clientes…');const d=await api(base);if(n!==view)return;directory=d.clients;}
-      const previous=key;cards();if(force&&key&&previous===key)await open(key);
+      const previous=key;cards();
+      if(requested){const target=requested;requested=null;
+        if(!directory.some(c=>c.id===target.id)){text(list,'Este cliente no tiene una póliza disponible.');return;}
+        await open(target.id,target);
+      }else if(force&&key&&previous===key)await open(key);
     }catch(err){text(list,err.message);}
   }
-  async function open(id){
+  async function open(id,contract){
     if(key!==id){selected='';year='';}
     key=id;model=null;const n=++seq;list.hidden=true;detail.hidden=false;document.querySelector('#policyBack').hidden=false;text(detail,'Consultando facturas…');
-    try{const d=await api(path());if(n!==seq)return;model=d;render();}
+    try{const d=await api(path());if(n!==seq)return;
+      if(contract){const matches=(d.configured||[]).filter(p=>p.name===contract.name);
+        if(matches.length!==1||matches[0].branch!==contract.branch)throw Error('Esta póliza ya no está configurada en ese lote. Regresa a Clientes para elegirla.');
+        selected=contract.name;
+      }
+      model=d;render();}
     catch(err){if(n===seq)text(detail,err.message);}
   }
   const field=(label,name,value='',type='text')=>`<label>${label}<input class="cm-input" type="${type}" name="${name}" value="${e(value)}"></label>`;
@@ -64,13 +74,15 @@ window.HscPolicies=(()=>{
     for(let y=Math.min(+first.slice(0,4),+now('year'));y<=Math.max(+(periods.at(-1)||month).slice(0,4),+now('year'));y++)years.push(String(y));
     const months=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
     const timeline=months.map((label,index)=>{
-      const period=year+'-'+String(index+1).padStart(2,'0'),docs=policy.filter(i=>i.period===period);
+      const period=year+'-'+String(index+1).padStart(2,'0');
+      if(period<first)return null;
+      const docs=policy.filter(i=>i.period===period);
       const valid=docs.filter(i=>!invoiceLifecycle(i).blocksPayment);
       const missing=!valid.length&&period>=first&&period<=month;
       const state=valid.length?(annual?[...new Set(valid.map(i=>i.auto_note||(i.email_delivery?.sent?'Envío anterior registrado':'Sin envío registrado')))].join(' · '):valid.every(i=>i.email_delivery?.sent)?'Enviada':'Sin envío registrado'):missing?'Sin factura vigente vinculada':period>month?'Próximo':'Sin historial';
       const line=`<strong>${label}</strong><span>${valid.map(i=>'Factura '+e(i.folio||i.uuid)).join(' · ')}</span><small>${e(state)}</small>`;
       return {label,missing,html:docs.length?`<details class="policy-month"><summary>${line}</summary>${docs.map(row).join('')}</details>`:`<div class="policy-month ${missing?'policy-gap':''}">${line}</div>`};
-    });
+    }).filter(Boolean);
     const gaps=timeline.filter(m=>m.missing).map(m=>m.label);
     function row(i){
       const canceled=invoiceLifecycle(i).blocksPayment;
@@ -225,5 +237,5 @@ window.HscPolicies=(()=>{
     }catch(err){if(n===composer&&mail.open)text(mail.querySelector('[role=status]'),err.message);}
   }
   document.querySelector('#policyReload').onclick=()=>show(true);
-  return {show};
+  return {show,requestContract(id,branch,name){requested={id,branch,name};}};
 })();

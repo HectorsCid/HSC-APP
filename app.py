@@ -1647,6 +1647,28 @@ def nueva_cotizacion():
     return redirect(url_for('inicio'))
 
 
+@app.post('/clientes/cotizar')
+def cotizar_desde_ficha():
+    name = request.form.get('cliente', '')
+    client = clientes_predefinidos.get(name)
+    if not isinstance(client, dict):
+        abort(400)
+    branch = request.form.get('sucursal', '')
+    if branch and branch not in _catalogo_sucursales_cotizacion().get(name, []):
+        abort(400)
+    with _QUOTE_STATE_LOCK:
+        if _cotizacion_tiene_cambios_sin_guardar():
+            flash('Tienes una captura abierta. Guárdala como borrador antes de empezar otra.')
+            return redirect(url_for('inicio'))
+        partidas.clear()
+        datos_cliente.clear()
+        _reiniciar_costos_internos()
+        datos_cliente.update(cliente=name, sucursal=branch,
+                             retencion_isr_tasa=client.get('retencion_isr_tasa',0),
+                             retencion_iva_tasa=client.get('retencion_iva_tasa',0))
+    return redirect(url_for('inicio'))
+
+
 @app.post('/cotizacion/sucursales')
 def editar_sucursales_desde_cotizacion():
     if not _actualizar_datos_cliente_desde_form():
@@ -6523,7 +6545,55 @@ def ui_clientes():
             except Exception:
                 data = {}
 
-    return render_template("clientes_inicio.html", clientes=data)
+    directory = {k:v for k,v in data.items() if isinstance(v,dict)} if isinstance(data,dict) else {}
+    branches = _catalogo_sucursales_cotizacion()
+    branches = {k:branches.get(k,catalog_branches(v)) for k,v in directory.items()}
+    name = request.args.get('cliente','')
+    client = directory.get(name)
+    branch = request.args.get('lote','')
+    if (name and client is None) or (branch and branch not in branches.get(name,[])):
+        abort(404)
+    settings = (client or {}).get('branch_settings',{}).get(branch,{})
+    people = _normalizar_contactos_cliente(client or {})
+    if branch:
+        permitted = settings.get('contacts',[])
+        people = [p for p in people if p['nombre'] in permitted]
+    history = request.args.get('ver','')
+    documents, warning = [], ''
+    if client and history in ('cotizaciones','facturas') and (branch or not branches[name]):
+        try:
+            path = _ruta_cotizaciones()
+            raw = json.loads(path.read_text('utf-8')) if path.exists() else []
+            if isinstance(raw,dict):
+                raw = raw.get('items') or raw.get('data') or []
+            quotes = []
+            for q in raw:
+                if not isinstance(q,dict): continue
+                saved = q.get('datos') or {}
+                if (q.get('cliente') or saved.get('cliente')) != name: continue
+                if (q.get('sucursal') or saved.get('sucursal') or '') != branch: continue
+                qid = str(q.get('id') or q.get('folio') or '')
+                if qid:
+                    quotes.append((str(q.get('quote_id') or qid),qid,q.get('nombre_documento') or 'Cotización',str(q.get('folio') or qid)))
+            if history == 'cotizaciones':
+                documents = [(title+' · '+folio,url_for('ui_cotizacion_detalle',qid=qid)) for _,qid,title,folio in reversed(quotes)]
+            else:
+                from facturacion_bp import quote_invoice_links
+                links = quote_invoice_links()
+                linked = {links[src]: 'Factura · Cotización '+folio for src,_,_,folio in quotes if src in links}
+                if client.get('id_cliente') and client.get('rfc'):
+                    from billing_policies import sql
+                    for inv,policy,period in sql("SELECT invoice_id,policy,period FROM billing_policy_invoices WHERE client_id=? AND rfc=? ORDER BY period DESC",(client['id_cliente'],client['rfc'].strip().upper())):
+                        if policy in settings.get('policies',[]): linked[inv] = policy+' · '+(period or '')
+                        else: linked.pop(inv,None)
+                from urllib.parse import quote
+                documents = [(label,'/api/invoices/'+quote(str(inv),safe='')+'/pdf') for inv,label in linked.items()]
+        except Exception:
+            app.logger.exception('Consulta de historial comercial no disponible')
+            warning = 'No se pudo consultar el historial. Vuelve a intentarlo.'
+    return render_template("clientes_inicio.html", directory=directory,branches=branches,
+                           name=name,client=client,branch=branch,settings=settings,people=people,
+                           history=history,documents=documents,warning=warning)
 
 
 @app.route("/clientes/importar", methods=["GET", "POST"])

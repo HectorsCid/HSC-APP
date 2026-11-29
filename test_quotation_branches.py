@@ -72,6 +72,19 @@ class BranchRoutesTest(unittest.TestCase):
             'rfc': 'VCA010101XXX', 'sucursales_present': '1', 'sucursal_nombre': names, **extra,
         })
 
+    def test_directory_lot_isolation_and_quote_entry(self):
+        name = 'Visscher Caravelle'
+        self.catalog[name].update(id_cliente='VC', branch_settings={
+            'Lote 86': {'policies':['Contrato 86']}, 'Lote 83': {'policies':['Contrato 83']}})
+        r = self.client.get('/clientes', query_string={'cliente':name,'lote':'Lote 86'})
+        self.assertEqual(r.status_code,200)
+        self.assertIn('Contrato 86',r.get_data(as_text=True))
+        self.assertNotIn('Contrato 83',r.get_data(as_text=True))
+        self.assertEqual(self.client.get('/clientes',query_string={'cliente':name,'lote':'Otro'}).status_code,404)
+        r = self.client.post('/clientes/cotizar',data={'cliente':name,'sucursal':'Lote 86'})
+        self.assertEqual(r.status_code,302)
+        self.assertEqual(cotizador.datos_cliente.get('sucursal'),'Lote 86')
+
     def test_create_customer_stores_branches_without_duplicating_rfc(self):
         response = self.client.post('/nuevo_cliente', data={
             'nombre': 'Cliente nuevo', 'rfc': 'VCA010101XXX',

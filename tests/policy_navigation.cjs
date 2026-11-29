@@ -20,5 +20,9 @@ async function run(count){
   assert.match(detail.innerHTML,/Sin factura vinculada: Julio, Septiembre/);
   assert.match(detail.innerHTML,/Factura 10/);
   assert.doesNotMatch(detail.innerHTML,/Sin factura vinculada: Enero/);
+  assert.doesNotMatch(detail.innerHTML,/<strong>(Enero|Febrero|Marzo|Abril|Mayo)<\/strong>/);
+  assert.match(detail.innerHTML,/<strong>Junio<\/strong>/);
+  element('#policyYear').onchange({target:{value:'2021'}});
+  assert.match(detail.innerHTML,/<strong>Enero<\/strong>/);
 }
 (async()=>{await run(1);await run(2);})().catch(e=>{console.error(e);process.exitCode=1});

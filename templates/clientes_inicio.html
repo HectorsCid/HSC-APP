@@ -79,6 +79,22 @@
       tbody td:nth-child(5){grid-column:1/-1;grid-row:3}
       .actions{justify-content:flex-start;flex-wrap:wrap}
     }
+    .directory{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2.4fr);gap:18px;align-items:start}
+    .directory .card{padding:clamp(15px,2vw,28px);min-width:0}
+    .directory h1{margin:12px 0 22px}.directory h2{font-size:1.08rem;margin:22px 0 10px}
+    .directory a:not(.btn){color:inherit}.directory a:focus-visible,.directory button:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+    .client-index label{display:block;font-weight:700;margin-bottom:8px}
+    #client-results{margin-top:14px;max-height:68vh;overflow:auto}
+    .index-row,.lot-row,.detail-row,.group-head{display:flex;align-items:center;gap:12px;min-width:0;overflow-wrap:anywhere}
+    .index-row,.lot-row,.detail-row{padding:12px 8px;text-decoration:none;border-bottom:1px solid var(--line)}
+    .index-row[aria-current],.index-row:hover,.lot-row:hover{background:var(--soft);border-radius:8px}
+    .monogram{display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:10px;width:36px;height:36px;flex:none;font-weight:700}
+    .group-head{justify-content:space-between;margin-top:20px}.group-head h2{margin:0}
+    .lot-row span:last-child,.detail-row small{margin-left:auto;color:var(--muted)}
+    .back-link,.group-head a,.detail-row small,.lot-row small{font-size:.88rem}
+    .fiscal{margin-top:24px;padding:16px;background:var(--soft);border-radius:12px}.fiscal summary{cursor:pointer}
+    .directory [hidden]{display:none}.directory .btn-primary:hover{background:var(--brand);filter:brightness(.94)}
+    @media(max-width:700px){.directory{display:block}.directory:not(.has-client) .client-detail,.directory.has-client .client-index{display:none}#client-results{max-height:none}.detail-row{align-items:flex-start;flex-direction:column;gap:4px}.detail-row small{margin-left:0}}
   </style>
   {% include "_pwa_head.html" %}
 </head>
@@ -100,43 +116,48 @@
       </div>
     </div>
 
-    <!-- Datos embebidos -->
-    <script type="application/json" id="clientes-data">
-      {{ clientes | tojson | safe }}
-    </script>
-
-    {% with messages = get_flashed_messages() %}{% if messages %}{% for message in messages %}<div style="padding:10px 12px;margin-bottom:10px;border:1px solid #86efac;border-radius:11px;background:#f0fdf4;color:#166534;font-weight:700">{{ message }}</div>{% endfor %}{% endif %}{% endwith %}
-
-    <div class="card">
-      <div class="row">
-        <input id="q" type="search" class="grow" placeholder="Buscar por nombre o RFC…" />
-        <button id="btnReload" class="btn" type="button">🔄</button>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Cliente</th>
-              <th>RFC</th>
-              <th>Razón social</th>
-              <th>CP</th>
-              <th style="width:260px">Acciones</th>
-            </tr>
-          </thead>
-          <tbody id="tbody">
-            <tr><td colspan="5" class="muted">Cargando…</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    {% for notice in get_flashed_messages() %}<p role="status">{{ notice }}</p>{% endfor %}
+    <main class="directory {% if client %}has-client{% endif %}">
+      <aside class="card client-index">
+        <label for="q">Buscar cliente o lote</label>
+        <input id="q" type="search" placeholder="Nombre, lote o RFC" autocomplete="off">
+        <nav id="client-results" aria-label="Clientes">
+        {% for alias, record in directory|dictsort %}
+          <a class="index-row" href="{{ url_for('ui_clientes',cliente=alias) }}" data-match="{{ alias }} {{ record.razon_social }} {{ record.rfc }} {{ record.id_cliente }} {{ branches[alias]|join(' ') }}" {% if alias==name %}aria-current="page"{% endif %}><span class="monogram" aria-hidden="true">{{ alias[:2]|upper }}</span>{{ alias }}</a>
+        {% endfor %}
+        </nav><p id="no-results" {% if directory %}hidden{% endif %}>Sin clientes que mostrar.</p>
+      </aside>
+      <article class="card client-detail">
+      {% if not client %}<h2>Elige un cliente</h2><p class="muted">Consulta sus lotes, contactos y documentos.</p>
+      {% else %}
+        <a class="back-link" href="{{ url_for('ui_clientes',cliente=name) if branch else url_for('ui_clientes') }}">← {{ name if branch else 'Clientes' }}</a>
+        <h1>{{ branch or name }}</h1>
+        {% set edit=url_for('editar_cliente',cliente=name) %}
+        {% if branches[name] and not branch %}
+        <div class="group-head"><h2>Lotes y proyectos</h2><a class="btn" href="{{ edit }}#sucursales">+ Agregar lote</a></div>
+        {% for b in branches[name] %}
+        {% set pol=client.get('branch_settings',{}).get(b,{}).get('policies',[]) %}
+        <a class="lot-row" href="{{ url_for('ui_clientes',cliente=name,lote=b) }}"><strong>{{ b }}</strong>{% if pol %}<small>{{ pol|length }} {{ 'póliza' if pol|length==1 else 'pólizas' }}</small>{% endif %}<span aria-hidden="true">›</span></a>
+        {% endfor %}
+        {% else %}
+        <form action="{{ url_for('cotizar_desde_ficha') }}" method="post"><input type="hidden" name="cliente" value="{{ name }}"><input type="hidden" name="sucursal" value="{{ branch }}"><button class="btn btn-primary">+ Nueva cotización</button></form>
+        <div class="group-head"><h2>{{ 'Contactos del lote' if branch else 'Contactos' }}</h2><a href="{{ edit }}#sucursales">Configurar</a></div>
+        {% for p in people %}<div class="detail-row"><strong>{{ p.nombre }}</strong>{% if p.correo %}<small>{{ p.correo }}</small>{% endif %}</div>{% else %}<p class="muted">Sin contactos asignados.</p>{% endfor %}
+        <h2>Pólizas</h2>
+        {% for p in settings.get('policies',[]) %}{% if client.id_cliente %}<a class="lot-row" href="/facturacion?{{ dict(tab='polizas',cliente=name,clave=client.id_cliente,lote=branch,poliza=p)|urlencode }}">{{ p }} <span>›</span></a>{% else %}<div class="detail-row">{{ p }}</div>{% endif %}{% else %}<p class="muted">Sin pólizas configuradas.</p>{% endfor %}
+        {% for key,title in [('cotizaciones','Cotizaciones'),('facturas','Facturas')] %}
+        <a class="lot-row" href="{{ url_for('ui_clientes',cliente=name,lote=branch,ver=key) }}#historial">{{ title }} {{ 'del lote' if branch else 'del cliente' }} <span>›</span></a>
+        {% endfor %}
+        {% if history in ['cotizaciones','facturas'] %}<section id="historial"><h2>{{ history|capitalize }}</h2>
+        {% if warning %}<p role="alert">{{ warning }}</p>{% else %}{% for label,url in documents %}<a class="lot-row" href="{{ url }}">{{ label }} <span>›</span></a>{% else %}<p class="muted">No hay documentos con vínculo registrado aquí.</p>{% endfor %}{% endif %}</section>{% endif %}
+        {% endif %}
+        {% if not branch %}<details class="fiscal"><summary>Datos de facturación</summary><p>{{ client.razon_social or name }} · {{ client.rfc or 'Sin RFC' }} · CP {{ client.cp or client.codigo_postal or '—' }}</p><div class="actions"><a class="btn" href="{{ edit }}">Editar cliente</a><a class="btn" href="/facturas/nueva?{{ dict(cliente=name)|urlencode }}">Nueva factura</a></div></details>{% endif %}
+      {% endif %}</article>
+    </main>
   </div>
-
   <script>
   (function(){
     const $ = s=>document.querySelector(s);
-    const tbody = $('#tbody');
-    const q = $('#q');
     const themeToggle = $('#theme-toggle');
     const themeLabel = $('#theme-label');
     function syncThemeToggle(){
@@ -152,104 +173,13 @@
     });
     syncThemeToggle();
 
-    function readEmbed(){
-      const el = document.getElementById('clientes-data');
-      if(!el) return {};
-      try{ return JSON.parse(el.textContent); }catch{ return {}; }
-    }
 
-    function toArray(data){
-      if(Array.isArray(data)) return data;
-      if(data && typeof data==='object'){
-        return Object.entries(data).map(([id,v])=>({id, ...(v||{})}));
-      }
-      return [];
-    }
-
-    function normalize(x){
-      return {
-        id: x.id || x.nombre || x.razon_social || '',
-        nombre: x.nombre || x.razon_social || x.id || '',
-        idCliente: (x.id_cliente||'').toUpperCase(),
-        rfc: (x.rfc||'').toUpperCase(),
-        razon: x.razon_social || x.legal_name || '',
-        cp: x.cp || x.codigo_postal || ''
-      };
-    }
-
-    function render(list){
-      if(!list.length){
-        tbody.innerHTML = `<tr><td colspan="5" class="muted">Sin clientes.</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = list.map(c=>`
-        <tr>
-          <td>${esc(c.nombre)}${c.idCliente?` <span class="muted">· ${esc(c.idCliente)}</span>`:''}</td>
-          <td>${esc(c.rfc)}</td>
-          <td>${esc(c.razon)}</td>
-          <td>${esc(c.cp)}</td>
-          <td>
-            <div class="actions">
-              <button class="btn" data-editar="${escAttr(c.nombre)}">✏️ Editar</button>
-              <button class="btn" data-open="/" data-cliente="${escAttr(c.nombre)}">🧾 Cotizar</button>
-              <button class="btn" data-open="/facturas/nueva" data-cliente="${escAttr(c.nombre)}">🧾 Facturar</button>
-            </div>
-          </td>
-        </tr>
-      `).join('');
-
-      tbody.querySelectorAll('button[data-editar]').forEach(btn=>{
-        btn.onclick = async ()=>{
-          const nom = btn.getAttribute('data-editar');
-          try{
-            const r = await fetch('/set_cliente', {
-              method:'POST',
-              headers:{'Content-Type':'application/json'},
-              body: JSON.stringify({cliente: nom})
-            });
-            if(!r.ok){ alert('No se pudo seleccionar el cliente.'); return; }
-            location.href = '/editar_cliente';
-          }catch{ alert('Error de red.'); }
-        };
-      });
-
-      tbody.querySelectorAll('button[data-open]').forEach(btn=>{
-        btn.onclick = async ()=>{
-          const nom = btn.getAttribute('data-cliente');
-          const target = btn.getAttribute('data-open');
-          try{
-            const r = await fetch('/set_cliente', {
-              method:'POST',
-              headers:{'Content-Type':'application/json'},
-              body: JSON.stringify({cliente: nom})
-            });
-            if(!r.ok){ alert('No se pudo seleccionar el cliente.'); return; }
-            location.href = target.startsWith('/facturas/nueva')
-              ? `${target}?cliente=${encodeURIComponent(nom)}`
-              : target;
-          }catch{ alert('Error de red.'); }
-        };
-      });
-    }
-
-    function esc(s){ return String(s||'').replace(/[&<>"]/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
-    function escAttr(s){ return String(s||'').replace(/"/g,'&quot;'); }
-
-    let DATA = toArray(readEmbed()).map(normalize);
-    render(DATA);
-
-    q.addEventListener('input', ()=>{
-      const term = q.value.trim().toLowerCase();
-      if(!term){ render(DATA); return; }
-      render(DATA.filter(c =>
-        [c.nombre,c.idCliente,c.rfc,c.razon].some(v=>String(v||'').toLowerCase().includes(term))
-      ));
-    });
-
-    document.getElementById('btnReload').onclick = ()=>{
-      // recarga rápida desde el embed actual
-      DATA = toArray(readEmbed()).map(normalize);
-      render(DATA);
+    const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    $('#q').oninput=()=>{
+      const words=fold($('#q').value.trim()).split(/\s+/);
+      let visible=0;
+      document.querySelectorAll('[data-match]').forEach(a=>{a.hidden=!words.every(w=>fold(a.dataset.match).includes(w));if(!a.hidden)visible++;});
+      $('#no-results').hidden=visible>0;
     };
   })();
   </script>

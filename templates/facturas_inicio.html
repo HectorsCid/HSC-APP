@@ -1343,7 +1343,13 @@ if(arrivalParams.get('complemento') === '1' && arrivalParams.get('enviar_complem
     rfc:arrivalParams.get('rfc') || '', email:''});
 }
 </script>
-<script src="/static/billing_policies.js?v=9"></script>
+<script src="/static/billing_policies.js?v=11"></script>
+<script>
+if(arrivalParams.get('tab')==='polizas' && arrivalParams.get('clave') && arrivalParams.get('poliza')){
+  HscPolicies.requestContract(arrivalParams.get('clave'),arrivalParams.get('lote'),arrivalParams.get('poliza'));
+  document.getElementById('tabPolizas').click();
+}
+</script>
 </body>
 </html>
 
