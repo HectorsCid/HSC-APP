@@ -133,7 +133,7 @@
     #reportDates summary{width:fit-content;color:var(--brand-2)} #reportDates summary::after{content:"⌄"} #reportDates[open] summary::after{transform:rotate(180deg)}
   </style>
   <link rel="stylesheet" href="{{ url_for('static', filename='operations_profile.css', v='20260923-1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='operations_technician_refresh.css', v='20261129-5') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='operations_technician_refresh.css', v='20261129-6') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='equipment_detail.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='client_grid.css', v='logo-retry-1') }}">
   <script defer src="{{ url_for('static', filename='nested_list_scroll.js') }}"></script>
@@ -167,14 +167,14 @@
       <article class="hero"><div class="hero-top"><div class="hero-logo">—</div><div><h2>Cargando cliente…</h2><p>Validando empresa asignada</p></div></div><select hidden id="clientRound" data-round-select><option value="1">Ronda 1</option><option value="2" selected>Ronda 2</option><option value="3">Ronda 3</option><option value="4">Ronda 4</option></select><div class="stats" aria-label="Equipos de la ronda"><button type="button" class="stat" data-home-filter="all"><b id="homeCount-all">0</b><span>Totales</span></button><button type="button" class="stat" data-home-filter="done"><b id="homeCount-done">0</b><span>Atendidos</span></button><button type="button" class="stat" data-home-filter="pending"><b id="homeCount-pending">0</b><span>Pendientes</span></button></div><div class="progress"><i id="roundProgress"></i></div><div class="progress-label"><button type="button" class="stat client-round-trigger" id="clientRoundTrigger" aria-haspopup="dialog">Ronda 2 ⌄</button><b id="roundProgressText"></b></div></article>
       <dialog id="clientRoundPicker" aria-labelledby="roundPickerTitle"><h3 id="roundPickerTitle">Seleccionar ronda</h3><div class="round-wheel-frame"><div id="clientRoundWheel" role="listbox" aria-labelledby="roundPickerTitle" tabindex="0"></div></div><div class="round-wheel-actions"><button type="button" id="roundCancel" class="secondary">Cancelar</button><button type="button" id="roundApply" class="primary">Listo</button></div></dialog>
       <section class="client-journey" data-tech-only aria-labelledby="journeyHeading">
-        <header><h2 id="journeyHeading">Mi jornada</h2><button id="journeyEdit" type="button" hidden>Editar</button></header>
+        <header><h2 id="journeyHeading">Mi jornada</h2><button id="journeyEdit" type="button" hidden>Editar</button><button id="journeyMenu" type="button" aria-haspopup="dialog" aria-label="Opciones de mi jornada" hidden>⋯</button></header>
         <div class="journey-body"><small id="journeyHint">Sin lista para hoy</small>
           <button class="primary" id="clientToday" type="button">Crear lista de hoy</button>
           <div id="journeyRows"></div><button id="journeyMore" type="button" aria-controls="journeyRows" hidden></button>
         </div>
       </section>
       <div class="journey-fault" data-tech-only><button type="button" class="secondary" id="clientFaultQuick" data-permission="reportFaults"><svg class="equipment-line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 18H2zM12 9v5M12 17h.01"/></svg> Reportar falla</button></div>
-      <details data-tech-only id="clientListsDrawer" hidden><summary>Más listas y opciones</summary><button class="secondary" id="newClientWorklist" data-tech-only type="button">＋ Crear lista</button>      <div data-tech-only><section id="clientWorklistSection" class="client-worklists" hidden><div class="section-head"><h2>Trabajo para hoy</h2></div><div id="clientWorklistCards"></div></section></div></details>
+      <dialog id="journeySheet" aria-labelledby="journeySheetTitle"><header><h2 id="journeySheetTitle">Mi jornada</h2><button type="button" id="journeyDismiss">Listo</button></header><div id="journeyOptions"></div></dialog>
       <div class="hub-grid"><button type="button" class="hub-tile" data-client-dest="clientDevices"><svg class="equipment-line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM6 12h12M6 14h12M17 8h1M7 18l-1 2m6-2v2m5-2 1 2"/></svg><strong>Equipos</strong><small id="clientDeviceBadge">Inventario</small></button><button type="button" class="hub-tile" data-client-dest="clientHistory"><svg class="equipment-line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h5"/></svg><strong>Reportes</strong><small id="clientReportBadge">Historial</small></button><button type="button" class="hub-tile" data-client-dest="clientIssues"><svg class="equipment-line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 18H2zM12 9v5M12 17h.01"/></svg><strong>Fallas</strong><small id="clientIssueBadge">Seguimiento</small></button><button type="button" class="hub-tile" data-client-dest="clientSettings"><svg class="equipment-line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h8m4 0h6M3 17h3m4 0h11M11 4h4v6h-4zM6 14h4v6H6z"/></svg><strong>Ajustes</strong><small id="clientSettingsHint">Datos y vista</small></button></div>
       <button type="button" class="secondary classic-edit" id="classicSettings">Ajustes del cliente</button>
     </section>
@@ -298,7 +298,7 @@
     </section>
 
     <section class="view" data-view="reportView">
-      <div class="document"><div class="doc-head"><div class="doc-logo">HSC</div><div class="doc-title"><b>Reporte</b><span>Sin registro seleccionado</span></div></div><div class="doc-body"><div class="doc-row"><b>Cliente</b><span data-doc-field="client">—</span></div><div class="doc-row"><b>Ronda</b><span data-doc-field="round">—</span></div><div class="doc-row"><b>Fecha</b><span data-doc-field="date">—</span></div><div class="doc-row"><b>Equipo</b><span data-doc-field="equipment">—</span></div><div class="doc-row"><b>Presión 1</b><span data-doc-field="pressure1">—</span></div><div class="doc-row"><b>Amperaje 1</b><span data-doc-field="amperage1">—</span></div><div class="doc-row"><b>Temperatura</b><span data-doc-field="temperature">—</span></div></div></div>
+      <div class="document"><div class="doc-head"><div class="doc-logo">HSC</div><div class="doc-title"><b>Reporte</b><span>Sin registro seleccionado</span></div></div><div class="doc-body"><div class="doc-row"><b>Cliente</b><span data-doc-field="client">—</span></div><div class="doc-row"><b>Ronda</b><span data-doc-field="round">—</span></div><div class="doc-row"><b>Fecha</b><span data-doc-field="date">—</span></div><div class="doc-row"><b>Equipo</b><span data-doc-field="equipment">—</span></div><div class="doc-row"><b>Presión 1</b><span data-doc-field="pressure1">—</span></div><div class="doc-row"><b>Amperaje 1</b><span data-doc-field="amperage1">—</span></div><div class="doc-row"><b>Temperatura</b><span data-doc-field="temperature">—</span></div></div><details id="reportFolioDetails" hidden style="margin-top:12px;font-size:.85rem;overflow-wrap:anywhere"><summary>Detalles</summary><p>Folio del reporte: <span></span></p></details></div>
       <div class="section-head"><h2>Evidencias del reporte</h2><span class="count" id="reportEvidenceCount">Cargando…</span></div><div class="evidence-grid" id="reportEvidencePreview"><div class="empty">Abre un reporte para consultar sus fotografías.</div></div>
       <div class="actions"><button class="secondary" type="button" id="editCompletedReport" data-permission="createReports" data-tech-only hidden>✎ Editar reporte</button></div>
     </section>
@@ -387,7 +387,7 @@
 
 <div class="modal" id="profileEditModal"><div class="sheet"><div class="eyebrow">Mi cuenta</div><h2>Editar perfil</h2><div class="field"><label for="ownProfileName">Nombre visible</label><input id="ownProfileName" maxlength="100" autocomplete="name"></div><div class="field" id="ownProfilePhotoField" style="margin-top:12px"><label for="ownProfilePhoto">Fotografía opcional</label><input id="ownProfilePhoto" type="file" accept="image/jpeg,image/png,image/webp"><p class="editor-note">JPG, PNG o WebP de máximo 8 MB.</p></div><div class="sheet-actions"><button class="secondary" id="closeOwnProfile" type="button">Cancelar</button><button class="primary" id="saveOwnProfile" type="button">Guardar perfil</button></div></div></div>
 {% include '_operations_worklist_editor.html' %}
-<script src="/static/operations_worklists.js?v=14"></script>
+<script src="/static/operations_worklists.js?v=15"></script>
 <script src="/static/operations_partner_lists.js?v=1"></script>
 <style>.fault-attention-slot{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px;min-width:0}.fault-attention-slot img{width:100%;height:140px;object-fit:cover;border-radius:8px}.fault-attention-slot label{font-size:.8rem;text-align:center}#faultAttentionHistory article{display:block;margin:12px 0}#faultAttentionHistory small{display:block;margin:6px 0;color:var(--muted)}#faultAttentionHistory p{margin:8px 0}#faultAttentionMessage{margin-top:10px;white-space:pre-wrap}</style>
 <script src="/static/operations_fault_attention.js?v=1"></script>
@@ -768,7 +768,7 @@
     $('#backBtn').hidden=false;
   }
   function showView(name,push=true){if(name===current){$('#backBtn').hidden=false;applyAccess();saveOperationalNavigation();if(name==='partnerDocuments')loadPartnerDocuments();return;}if(push)historyStack=canonicalPath(name);current=name;$$('.view').forEach(v=>v.classList.toggle('active',v.dataset.view===name));$('#eyebrow').textContent=views[name][0];$('#screenTitle').textContent=views[name][1];$('#backBtn').hidden=false;navMode(currentMode);$('.bottom-nav').hidden=currentMode==='partner'||name==='inviteAccept'||name==='report';$$('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.nav===name||(clientHubViews.includes(name)||name==='client'||name==='equipment'||name==='report'||name==='clientEditor'||name==='equipmentEditor')&&b.dataset.nav==='clients'));applyAccess();saveOperationalNavigation();if(name==='clientDevices'||(name==='client'&&document.body.dataset.clientLayout==='classic'))hydratePhotos($('#equipmentList'),12);if(name==='agenda')renderAgenda();if(name==='expenses')renderExpenses();if(name==='users')loadUsers();if(name==='partnerDocuments')loadPartnerDocuments();if(browserHistoryReady&&!handlingHistoryPop)writeBrowserNavigation(true,false,name,historyStack);scrollTo({top:0,behavior:'smooth'});}
-  async function goBack(){const modal=document.querySelector('.modal.open');if(modal){if(modal.id==='visitRequestModal'){closeVisitRequest();return;}if(modal.id==='taskModal'&&taskFromCalendar){returnToMonthCalendar();return;}modal.classList.remove('open');return;}const target=parentView(current);if(target===current)return;await showView(target,false);if(current!==target)return;historyStack=canonicalPath(target);if(browserHistoryReady&&!handlingHistoryPop)writeBrowserNavigation(true,false,target,historyStack)}
+  async function goBack(){const modal=document.querySelector('.modal.open');if(modal){if(modal.id==='visitRequestModal'){closeVisitRequest();return;}if(modal.id==='taskModal'&&taskFromCalendar){returnToMonthCalendar();return;}modal.classList.remove('open');return;}if(current==='worklist'&&journeyUi?.detailClient()){openClient(journeyUi.detailClient());return;}const target=parentView(current);if(target===current)return;await showView(target,false);if(current!==target)return;historyStack=canonicalPath(target);if(browserHistoryReady&&!handlingHistoryPop)writeBrowserNavigation(true,false,target,historyStack)}
   function openRoot(name){if(name===current)return;historyStack=[name];showView(name,false);if(browserHistoryReady)writeBrowserNavigation(true,false,name,historyStack);}
   let restoringReportOpen=false;
   function consumeNotificationDestination(){const url=new URL(location.href),params=new URLSearchParams(url.search);if(['open','client','fault'].some(key=>params.has(key))){for(const key of ['open','client','fault'])url.searchParams.delete(key);window.history.replaceState(window.history.state,'',`${url.pathname}${url.search}${url.hash}`);}return params;}
@@ -812,6 +812,7 @@
   }
   window.addEventListener('popstate',async()=>{
     const deletion=document.getElementById('worklistDeleteDialog');if(deletion?.open){deletion.close('cancel');writeBrowserNavigation(false,false,current,historyStack);return;}
+    const journeySheet=document.getElementById('journeySheet');if(journeySheet?.open){journeySheet.close();writeBrowserNavigation(false,false,current,historyStack);return;}
     if(['clientEditor','equipmentEditor'].includes(current)&&editorDirty&&!confirm('¿Salir sin guardar estos cambios?')){writeBrowserNavigation(false,false,current,historyStack);return;}
     editorDirty=false;handlingHistoryPop=true;try{await goBack()}finally{handlingHistoryPop=false;}
     // El gesto de Android/iOS siempre queda dentro de la aplicación. La ruta
@@ -978,13 +979,16 @@ function equipmentCard(e){const meta=equipmentMeta[e[0]];return `<div class="equ
       const e=equipment.find(row=>row[0]===button.dataset.roundReport),report=reportForEquipment(e[0]),view=$('[data-view="reportView"]');
       selectedEquipment=e[0];selectedClient=equipmentMeta[e[0]].client;
       reportViewEditEquipment=report?.completed?e[0]:'';$('#editCompletedReport').hidden=currentMode==='partner'||!reportViewEditEquipment||!can('createReports');
-      view.querySelector('.doc-title b').textContent=`Reporte ${report?.id||`${e[0]}_R${selectedRound}`}`;
-      view.querySelector('.doc-title span').textContent=report?.end||report?.start||demoRounds[selectedRound].date;
+      const technician=currentMode!=='partner',equipmentTitle=String(e[1]??'').trim()||e[0],folio=report?.id||`${e[0]}_R${selectedRound}`;
+      const date=report?.end||report?.start||demoRounds[selectedRound].date;
+      const docTitle=view.querySelector('.doc-title b');docTitle.textContent=technician?equipmentTitle:`Reporte ${folio}`;
+      view.querySelector('.doc-title span').textContent=technician?[clientName(selectedClient),'R'+selectedRound,date].filter(Boolean).join(' · '):date;
+      const details=$('#reportFolioDetails');details.open=false;details.hidden=!technician;details.querySelector('span').textContent=report?.id||'Sin folio confirmado';
       const meta=equipmentMeta[e[0]],set=(field,value)=>{const target=view.querySelector(`[data-doc-field="${field}"]`);if(target)target.textContent=value||'Por registrar'};
-      set('client',clientName(meta.client));set('equipment',e[1]);set('round',`R${selectedRound}`);set('date',report?.start||demoRounds[selectedRound].date);
+      set('client',clientName(meta.client));set('equipment',technician?equipmentTitle:e[1]);set('round',`R${selectedRound}`);set('date',report?.start||demoRounds[selectedRound].date);
       applyReportMeasurements(set,report?.payload||{});
       $('#reportEvidenceCount').textContent=report?'Cargando…':'0 fotografías';$('#reportEvidencePreview').innerHTML='<div class="empty">Cargando evidencias…</div>';
-      views.reportView[1]=report?.id||`${e[0]}_R${selectedRound}`;showView('reportView');
+      views.reportView[1]=technician?equipmentTitle:folio;showView('reportView');
       const sequence=++reportDetailSequence,preview=$('#reportEvidencePreview');
       if(!report?.id||report.pending_upload){$('#reportEvidenceCount').textContent='Sin confirmar';preview.textContent=report?.pending_upload?'Reporte pendiente de envío. Las evidencias aún no están confirmadas.':'No hay un reporte confirmado para consultar.';return;}
       async function loadDetail(){
@@ -2397,7 +2401,7 @@ function equipmentCard(e){const meta=equipmentMeta[e[0]];return `<div class="equ
     save:body=>operationsPost('/api/operaciones/worklists',body),accept:list=>{matrixWorklists=matrixWorklists.filter(row=>row.id!==list.id).concat(list);}
   });
   if(typeof HscWorklists!=='undefined')journeyUi=HscWorklists.mount({account,escape:escapeHtml,toast,show:name=>{showView(name);journeyUi.render()},round:roundForClient,
-    photo:photoMarkup,hydrate:hydratePhotos,
+    openClient,photo:photoMarkup,hydrate:hydratePhotos,
     loadTeam:async()=>{const response=await hscFetch('/api/operaciones/worklist-collaborators',{headers:{Accept:'application/json'}});const payload=await response.json();if(!response.ok||!payload.ok)throw Error('No se pudieron cargar los técnicos.');return payload.users||[];},
     state:()=>({worklists:matrixWorklists,reports:matrixReports,clients:clients.map(c=>({id:c[1],name:c[0]})),equipment:equipment.map(e=>({id:e[0],name:e[1],brand:e[2],...equipmentMeta[e[0]],client_id:equipmentMeta[e[0]]?.client})),users:operationUsers,selectedClient,selectedEquipment}),
     loadUsers:async()=>{if(!account.isOwner)return;const response=await hscFetch('/api/operaciones/users',{headers:{Accept:'application/json'}}),payload=await response.json();if(!response.ok||!payload.ok)throw Error('No se pudieron cargar los técnicos.');operationUsers=payload.users||[];},save:queueFieldAction,send:drainFieldActions,

@@ -41,20 +41,21 @@
     const row=()=>api.state().worklists.find(l=>l.id===selected&&(l.status!=='deleted'||l.sync_error));
     const choose=id=>{selected=id;try{localStorage.setItem(key,id)}catch(_){}api.show('worklist');render()};
     const equipmentName=id=>api.state().equipment.find(e=>e.id===id)?.name||'Equipo no disponible';
+    const displayed=new Map();
     function renderClientWorklists(state){
-      const container=$('#clientWorklistCards');if(!container)return;
       const lists=state.worklists.filter(l=>l.client_id===state.selectedClient&&['active','completed'].includes(l.status)&&canSee(l)).sort((a,b)=>Number(a.status==='completed')-Number(b.status==='completed')||a.target_date.localeCompare(b.target_date));
-      const section=$('#clientWorklistSection');if(section)section.hidden=!lists.length;
-      const drawer=$('#clientListsDrawer');if(drawer){drawer.hidden=!lists.length;if(drawer.dataset.listClient!==state.selectedClient){drawer.open=false;drawer.dataset.listClient=state.selectedClient}}
       const primary=$('#clientToday');
       if(primary){
         const mine=lists.filter(l=>l.status==='active'&&l.target_date===today()&&(l.assigned_user_id===api.account.id||(l.shared_user_ids||[]).includes(api.account.id)));
-        const next=mine.find(l=>l.id===selected)||mine[0],items=next?progress(next,state.reports):[];
+        const next=lists.find(l=>l.id===displayed.get(state.selectedClient))||mine.find(l=>l.id===selected)||mine[0],items=next?progress(next,state.reports):[];
+        $('#journeyHeading').textContent=next?.title||'Mi jornada';
+        const menu=$('#journeyMenu');menu.hidden=!lists.length;menu.onclick=()=>openMenu(next,lists,state.selectedClient);
         const rows=$('#journeyRows'),more=$('#journeyMore'),editBtn=$('#journeyEdit');
         if(rows.dataset.list!==next?.id){rows.dataset.list=next?.id||'';rows.dataset.expanded='no'}
         primary.hidden=!!next;primary.onclick=()=>edit(null,true);
-        editBtn.hidden=!next;editBtn.onclick=()=>next&&edit(next,true);
+        editBtn.hidden=!next||next.status==='completed';editBtn.onclick=()=>next&&edit(next,true);
         $('#journeyHint').textContent=!next?'Sin lista para hoy':!items.length?'Lista sin equipos':items.filter(i=>i.done).length+' de '+items.length+' atendidos';
+        if(next&&(next.status==='completed'||next.target_date!==today()))$('#journeyHint').textContent=(next.status==='completed'?'Cerrada · ':'')+dateLabel(next.target_date)+' · '+$('#journeyHint').textContent;
         const expanded=rows.dataset.expanded==='yes',visible=expanded?items:items.slice(0,5);
         rows.innerHTML=visible.map((item,i)=>`<button type="button" class="journey-row" data-journey-index="${i}"><span>${esc(equipmentName(item.equipment_id))}</span>${item.done?'<small>✓ Atendido</small>':''}<span aria-hidden="true">›</span></button>`).join('');
         rows.onclick=e=>{
@@ -67,22 +68,33 @@
         more.setAttribute('aria-expanded',String(expanded));
         more.onclick=()=>{rows.dataset.expanded=expanded?'no':'yes';renderClientWorklists(api.state())};
       }
-      container.innerHTML=lists.map(list=>{
-        const items=progress(list,state.reports),done=items.filter(i=>i.done).length;
-        return `<article class="client-worklist-card"><header><b>${esc(list.title)}</b><button type="button" class="mini-btn" data-open-client-worklist="${esc(list.id)}" aria-label="Abrir lista ${esc(list.title)}">☑ Abrir lista</button><button type="button" class="mini-btn" data-edit-client-worklist="${esc(list.id)}" aria-label="Editar lista ${esc(list.title)}">✎ Editar</button><details class="client-worklist-options"><summary aria-label="Opciones de la lista ${esc(list.title)}">⋯</summary><div><button type="button" data-client-work-action="${list.status==='active'?'tomorrow':'reopen'}:${esc(list.id)}">${list.status==='active'?'Pasar a mañana':'Reabrir'}</button>${list.status==='active'?`<button type="button" data-client-work-action="close:${esc(list.id)}">Cerrar lista</button>`:''}<button type="button" data-client-work-action="delete:${esc(list.id)}">Eliminar lista</button></div></details></header><small>${list.origin==='client'?'Creada por el cliente · ':''}${esc(dateLabel(list.target_date))} · ${list.status==='completed'?'Cerrada · ':''}${done}/${items.length} con reporte${list.pending_upload?' · pendiente de enviar':''}</small><div class="client-worklist-items">${items.map((item,index)=>`<button type="button" class="${item.done?'done':''}" data-client-work-item="${esc(list.id)}:${esc(item.id)}">${item.done?'✓':index+1}. ${esc(equipmentName(item.equipment_id))}</button>`).join('')}</div></article>`;
-      }).join('');
-      container.querySelectorAll('[data-open-client-worklist]').forEach(button=>button.onclick=()=>choose(button.dataset.openClientWorklist));
-      container.querySelectorAll('[data-edit-client-worklist]').forEach(button=>button.onclick=()=>{const list=state.worklists.find(l=>l.id===button.dataset.editClientWorklist);if(list)edit(list,true)});
-      container.querySelectorAll('[data-client-work-item]').forEach(button=>button.onclick=()=>{const [listId,itemId]=button.dataset.clientWorkItem.split(':');const list=state.worklists.find(l=>l.id===listId),item=list?.items.find(i=>i.id===itemId);if(item){selected=listId;api.openEquipment(list.client_id,item.equipment_id,item.round)}});
-      container.querySelectorAll('[data-client-work-action]').forEach(button=>button.onclick=async()=>{
-        const [action,id]=button.dataset.clientWorkAction.split(':'),list=state.worklists.find(l=>l.id===id);if(!list)return;
+    }
+    function openMenu(list,lists,client){
+      const sheet=$('#journeySheet'),body=$('#journeyOptions'),title=$('#journeySheetTitle');
+      const button=(action,label)=>`<button type="button" data-action="${action}">${esc(label)}</button>`;
+      title.textContent=list?.title||'Mi jornada';
+      body.innerHTML=(list?(list.status==='active'?button('tomorrow','Pasar a mañana')+button('close','Cerrar jornada'):button('reopen','Reabrir jornada')):'')+
+        button('create','Crear otra lista')+(lists.some(l=>l.id!==list?.id)?button('switch','Cambiar de lista'):'')+
+        (list&&(list.origin==='client'||owns(list))?button('delete','Eliminar jornada'):'');
+      $('#journeyDismiss').onclick=()=>sheet.close();
+      body.onclick=async e=>{
+        const b=e.target.closest('button');if(!b)return;
+        if(b.dataset.action==='switch'){
+          title.textContent='Cambiar de lista';
+          body.innerHTML=lists.map((l,i)=>button('pick-'+i,l.title+' · '+dateLabel(l.target_date)+(l.status==='completed'?' · Cerrada':''))).join('');return;
+        }
+        sheet.close();if(api.state().selectedClient!==client)return;
+        const action=b.dataset.action;
+        if(action.startsWith('pick-')){displayed.set(client,lists[Number(action.slice(5))].id);render();return}
+        if(action==='create'){edit(null,true);return}
+        if(!list)return;
         if(action==='delete'&&!await confirmDelete(list))return;
-        if(action==='close'&&progress(list,state.reports).some(i=>!i.done)&&!confirm('Quedan equipos sin reporte. ¿Cerrar sólo la lista?'))return;
-        const tomorrow=new Date();tomorrow.setDate(tomorrow.getDate()+1);
-        const next=action==='tomorrow'?{...list,target_date:todayFrom(tomorrow)}:{...list,status:action==='reopen'?'active':action==='close'?'completed':'deleted'};
-        if(await save(next))render();
-      });
-      container.querySelectorAll('[data-client-work-action]').forEach(button=>{const [action,id]=button.dataset.clientWorkAction.split(':'),list=state.worklists.find(l=>l.id===id);if(action==='delete'&&list&&list.origin!=='client'&&!owns(list))button.hidden=true;});
+        if(action==='close'&&progress(list,api.state().reports).some(i=>!i.done)&&!confirm('¿Cerrar esta jornada con equipos pendientes? Sus reportes se conservan.'))return;
+        const d=new Date();d.setDate(d.getDate()+1);
+        const changes=action==='tomorrow'?{target_date:todayFrom(d)}:{status:{close:'completed',delete:'deleted',reopen:'active'}[action]};
+        if(await save({...list,...changes})){if(action==='reopen')displayed.set(client,list.id);else displayed.delete(client);render()}
+      };
+      sheet.showModal();
     }
     const todayFrom=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     function render(){
@@ -150,7 +162,6 @@
       finally{busy=false;$('#saveWorklist').disabled=false}
     }
     $('#openWorklists').onclick=()=>{api.show('worklists');render();if(api.account.isOwner)api.loadUsers().then(render).catch(()=>{})};
-    $('#newClientWorklist').onclick=()=>edit(null,true);
     $('#newWorklist').onclick=()=>edit();$('#worklistFilter').onchange=render;
     $('#worklistEdit').onclick=()=>{if(row())edit(row())};
     $('#closeWorklistEditor').onclick=()=>$('#worklistEditor').classList.remove('open');
@@ -158,11 +169,11 @@
     $('#worklistRound').onchange=renderPicker;
     document.querySelectorAll('[data-work-filter]').forEach(button=>button.onclick=()=>{pickerFilter=button.dataset.workFilter;renderPicker()});
     $('#worklistClient').onchange=()=>{if($('#worklistClient').disabled)return;if(editor.items.length&&!confirm('Cambiar de cliente quitará los equipos de esta lista, no sus reportes.')){$('#worklistClient').value=editor.client_id;return;}editor.client_id=$('#worklistClient').value;editor.items=[];$('#worklistRound').value=(editor.client_id&&api.round(editor.client_id))||'1';renderPicker()};
-    $('#worklistForm').onsubmit=async e=>{e.preventDefault();if(!editor.client_id||!editor.items.length){$('#worklistEditorError').textContent=!editor.client_id?'Elige un cliente.':'Agrega al menos un equipo.';return;}const result={...editor};if(await save(result)){$('#worklistEditor').classList.remove('open');if(editingFromClient){selected=result.id;render()}else choose(result.id);api.toast('Lista guardada en este dispositivo; se enviará según tu preferencia.')}};
+    $('#worklistForm').onsubmit=async e=>{e.preventDefault();if(!editor.client_id||!editor.items.length){$('#worklistEditorError').textContent=!editor.client_id?'Elige un cliente.':'Agrega al menos un equipo.';return;}const result={...editor};if(await save(result)){$('#worklistEditor').classList.remove('open');if(editingFromClient){selected=result.id;displayed.set(result.client_id,result.id);render()}else choose(result.id);api.toast('Lista guardada en este dispositivo; se enviará según tu preferencia.')}};
     $('#worklistTomorrow').onclick=async()=>{const list=row();if(!list)return;const d=new Date();d.setDate(d.getDate()+1);const date=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;await save({...list,target_date:date,status:'active'});render()};
     $('#worklistClose').onclick=async()=>{const list=row();if(!list)return;if(list.status==='active'&&progress(list,api.state().reports).some(i=>!i.done)&&!confirm('Quedan equipos sin reporte. ¿Cerrar sólo esta lista? No modifica equipos ni reportes.'))return;await save({...list,status:list.status==='active'?'completed':'active'});render()};
-    $('#worklistDelete').onclick=async()=>{const list=row();if(list&&await confirmDelete(list))if(await save({...list,status:'deleted'})){api.show('worklists');render()}};
-    $('#backToWorklists').onclick=()=>api.show('worklists');
+    $('#worklistDelete').onclick=async()=>{const list=row();if(list&&await confirmDelete(list))if(await save({...list,status:'deleted'})){displayed.delete(list.client_id);api.openClient(list.client_id);render()}};
+    $('#backToWorklists').onclick=()=>api.openClient(api.state().selectedClient);
     $('#worklistCompare').onclick=async()=>{
       const opener=$('#worklistCompare');opener.disabled=true;
       try{
@@ -202,7 +213,7 @@
       }catch(error){api.toast(error.message);}finally{opener.disabled=false;}
     };
     $('#worklistRestoreServer').onclick=async()=>{if(!confirm('¿Descartar los cambios pendientes de esta lista en este dispositivo y recuperar la versión confirmada? Los reportes y otras listas se conservan.'))return;try{await api.discardProposal(selected);render()}catch(error){api.toast(error.message)}};
-    return {render,review(id){choose(id);if(row()?.sync_error)$('#worklistCompare').click();}};
+    return {render,detailClient:()=>row()?.client_id,review(id){choose(id);if(row()?.sync_error)$('#worklistCompare').click();}};
   }
   const api={mount,progress,editorDefaults};if(typeof module!=='undefined')module.exports=api;else root.HscWorklists=api;
 })(typeof window!=='undefined'?window:globalThis);
