@@ -3782,6 +3782,10 @@ def api_operaciones_expense_receipt(expense_id):
     receipt = OPERACIONES_STORE.get_expense_receipt_ref(expense_id)
     if not receipt:
         abort(404)
+    if request.args.get("size") == "original":
+        response = make_response(serve_drive_image_ref_fast(receipt["photo_ref"]))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
     return _serve_operations_thumbnail("expense", expense_id, receipt["photo_ref"])
 
 
