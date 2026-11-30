@@ -13,6 +13,21 @@ body:has(.view.active[data-view="pt"]) [data-nav="tools"]{color:var(--brand-2)}
 .pt-readings label+label{border-top-color:#e99754}.pt-readings input{box-sizing:border-box;width:100%;min-width:0;font:700 clamp(1.3rem,6vw,2.35rem)/1.2 system-ui;font-variant-numeric:tabular-nums}
 .pt-chart{padding:12px;border-radius:14px;background:#122338;color:#ecf6ff}.pt-chart svg{width:100%;display:block}.pt-chart input{width:100%;min-height:42px;margin:0;accent-color:#51cbe1;padding:0}.pt-axis{display:flex;justify-content:space-between;font-size:.8rem}
 .pt-location{margin:14px 0}.pt-location summary{cursor:pointer;padding:10px 0;color:var(--brand-2)}.pt-location label{margin:8px 0}
+.pt-console{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start;gap:clamp(8px,2vw,18px)}
+.pt-controls{min-width:0}.pt-controls select,.pt-controls input{box-sizing:border-box;width:100%;min-width:0}
+.pt-controls .pt-location{margin:0 0 8px}.pt-controls .pt-readings{grid-template-columns:minmax(0,1fr)}
+.pt-ruler{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--deep)}
+.pt-units{display:flex;justify-content:space-around;padding:9px 0;background:var(--surface-2);font-weight:700}
+#ptRule{display:block;width:100%;height:clamp(260px,50vh,420px);touch-action:none;user-select:none;cursor:ns-resize;color:var(--text)}
+#ptRule:focus-visible{outline:3px solid var(--brand);outline-offset:-3px}
+.pt-more{border-top:1px solid var(--line);margin-top:10px}.pt-more summary{cursor:pointer;padding:12px 0;font-weight:700}
+.pt-more p{margin:4px 0 10px}.pt-box summary{overflow-wrap:anywhere}
+.pt-pick-btn,.pt-gas-row button,#ptClose{font:inherit;color:var(--text);border:1px solid var(--line);border-radius:10px;background:var(--surface-2);min-height:44px}
+.pt-pick-btn{width:100%;text-align:left;padding:10px 12px}.pt-pick-btn small,.pt-gas-row small{display:block;color:var(--muted)}
+#ptPicker{box-sizing:border-box;width:min(94vw,440px);max-height:80dvh;padding:16px;border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--text)}
+#ptPicker::backdrop{background:#07101fc9}#ptPicker header,.pt-gas-row{display:flex;align-items:center;gap:8px}#ptPicker header{justify-content:space-between;margin-bottom:12px}#ptClose{padding:0 12px}
+#ptGasRows{overflow:auto;max-height:48dvh;margin-top:10px}.pt-gas-row{margin:5px 0}.pt-gas-row button:first-child{flex:1;text-align:left;padding:6px 12px}.pt-gas-row button:last-child{width:46px;font-size:1.3rem}.pt-gas-row [aria-pressed=true]{color:var(--brand-2);border-color:var(--brand)}#ptGasRows h3{font-size:.85rem;color:var(--muted);margin:14px 0 5px}
+@media(max-width:550px){#ptPicker{margin:auto auto 0;width:100%;max-width:100%;border-radius:20px 20px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom))}}
 </style>
 <section class="view" data-view="tools">
  <label class="field">Buscar herramienta<input id="toolSearch" type="search" placeholder="Presión, refrigerante, manuales…"></label>
@@ -25,17 +40,28 @@ body:has(.view.active[data-view="pt"]) [data-nav="tools"]{color:var(--brand-2)}
 </section>
 <section class="view" data-view="pt">
  <div class="pt-box">
-  <details id="ptPicker" class="pt-location"><summary>Refrigerante · <strong id="ptGasName">R-134a</strong></summary>
-   <label>Buscar refrigerante<input type="search" id="ptGasSearch" placeholder="Ej. 410"></label>
-   <label>Más usados primero<select id="ptGas" size="3" aria-label="Seleccionar refrigerante"><option>R-134a</option><option>R-22</option><option>R-410A</option></select></label>
-   <small id="ptNoGas" hidden>Sin coincidencias.</small>
-  </details>
+  <div class="pt-console"><div class="pt-ruler"><div class="pt-units"><span>psig</span><span>°C</span></div>
+   <svg id="ptRule" viewBox="0 0 120 320" preserveAspectRatio="none" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Regla de saturación, temperatura en grados Celsius" aria-valuemin="-23.33" aria-valuemax="65.56">
+    <g id="ptTicks" fill="currentColor" font-size="11" font-family="system-ui"></g>
+    <g id="ptBand"><rect x="0" y="151" width="120" height="18" fill="var(--brand)" opacity=".18"/><path d="M0 160H120" stroke="var(--brand-2)" stroke-width="1.5"/></g>
+   </svg></div><div class="pt-controls">
+  <button type="button" id="ptPick" class="pt-pick-btn" aria-haspopup="dialog"><small>Refrigerante ▾</small><strong id="ptGasName">R-134a</strong></button>
+  <dialog id="ptPicker" aria-labelledby="ptPickTitle"><header><strong id="ptPickTitle">Elegir refrigerante</strong><button type="button" id="ptClose" autofocus>Cerrar</button></header>
+   <label>Buscar por código o nombre<input type="search" id="ptGasSearch" placeholder="Ej. 407 o propano"></label>
+   <div id="ptGasRows"></div><small id="ptNoGas" hidden>Sin coincidencias.</small>
+  </dialog>
   <label id="ptPhaseLabel" hidden>Referencia de saturación<select id="ptPhase"><option value="vapor">Rocío · vapor</option><option value="liquid">Burbuja · líquido</option></select></label>
   <div class="pt-readings">
    <label>Presión · psig<input id="ptPressure" inputmode="decimal" autocomplete="off" placeholder="—"></label>
    <label>Saturación · °C<input id="ptTemp" inputmode="decimal" autocomplete="off" value="0" placeholder="—"></label>
   </div>
-  <div class="pt-chart"><strong>Curva de saturación</strong> <small id="ptChartBounds"></small>
+  <p id="ptRange" role="status" class="muted"></p>
+  <details class="pt-location" id="ptLocation"><summary><span id="ptSite"></span> · Cambiar</summary>
+   <label>Ubicación<select id="ptPreset"><option value="qro">Querétaro (aprox.)</option><option value="sea">Nivel del mar</option><option value="manual">Altitud manual</option></select></label>
+   <label id="ptMetersLabel" hidden>Altitud en metros (−500 a 6,000)<input id="ptMeters" type="number" min="-500" max="6000" step="1"></label>
+   <button type="button" class="secondary" id="ptSave">Aplicar ubicación</button>
+  </details></div></div>
+  <details class="pt-more"><summary>Ver curva</summary><div class="pt-chart"><strong>Curva de saturación</strong> <small id="ptChartBounds"></small>
    <svg viewBox="0 0 320 120" role="img" aria-label="Presión en función de la temperatura; el punto indica la lectura actual">
     <path d="M8 10V110H312 M8 60H312 M160 10V110" fill="none" stroke="#426078" stroke-dasharray="3 5"/>
     <polyline id="ptCurve" fill="none" stroke="#57d2e6" stroke-width="3"/>
@@ -44,17 +70,12 @@ body:has(.view.active[data-view="pt"]) [data-nav="tools"]{color:var(--brand-2)}
    </svg>
    <input type="range" id="ptSlider" min="-23.3" max="65.5" step="0.1" aria-label="Explorar temperatura de saturación en grados Celsius">
    <div class="pt-axis"><span>−23.3 °C</span><span>Desliza para explorar</span><span>65.5 °C</span></div>
-  </div>
-  <p id="ptRange" role="status" class="muted"></p>
-  <details class="pt-location" id="ptLocation"><summary><span id="ptSite"></span> · Cambiar</summary>
-   <label>Ubicación<select id="ptPreset"><option value="qro">Querétaro (aprox.)</option><option value="sea">Nivel del mar</option><option value="manual">Altitud manual</option></select></label>
-   <label id="ptMetersLabel" hidden>Altitud en metros (−500 a 6,000)<input id="ptMeters" type="number" min="-500" max="6000" step="1"></label>
-   <button type="button" class="secondary" id="ptSave">Aplicar ubicación</button>
-  </details>
-  <small>Presión atmosférica estimada, sin GPS. Saturación interpolada de las <a href="https://forane.arkema.com/en/resources/forane-pt-app/" target="_blank" rel="noopener">tablas Forane de Arkema</a>.</small>
+  </div></details>
+  <details class="pt-more"><summary>Datos del refrigerante</summary><p id="ptGasInfo"></p>
+  <small>Presión atmosférica estimada, sin GPS. Fuente: <a id="ptSource" href="https://forane.arkema.com/en/resources/forane-pt-app/" target="_blank" rel="noopener">Forane de Arkema</a>.</small></details>
  </div>
 </section>
-<script src="{{ url_for('static',filename='technical_pt.js',v=2) }}"></script>
+<script src="{{ url_for('static',filename='technical_pt.js',v=4) }}"></script>
 <script>
 (()=>{
  const el=id=>document.getElementById(id),fmt=n=>Number(n.toFixed(1)).toLocaleString('es-MX'), norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -75,19 +96,67 @@ body:has(.view.active[data-view="pt"]) [data-nav="tools"]{color:var(--brand-2)}
    site=choice;meters=m;locationLabel();draw();el('ptLocation').open=false;
    try{localStorage.setItem(key,JSON.stringify({site,meters}))}catch{el('ptRange').textContent+=' Ubicación aplicada solo para esta sesión.'}
  };
- const gasList=['R-134a','R-22','R-410A'];let chosen=gasList[0],usage={};
- try{usage=JSON.parse(localStorage.getItem('hsc.pt.gases.v1'))||{}}catch{}
+ const catalog={'R-134a':'HFC','R-22':'HCFC','R-32':'Difluorometano','R-290':'Propano','R-404A':'Mezcla','R-407C':'Mezcla','R-410A':'Mezcla','R-600':'n-butano'};
+ const gasList=Object.keys(catalog),favKey='hsc.pt.favorites.v1';let chosen=gasList[0],favorites=new Set();
+ try{const saved=JSON.parse(localStorage.getItem(favKey));if(Array.isArray(saved))favorites=new Set(saved.filter(g=>g in catalog))}catch{}
+ el('ptOpen').dataset.keywords+=' '+gasList.join(' ')+' '+Object.values(catalog).join(' ');
  function filterGas(){
-   const q=el('ptGasSearch').value.toLowerCase().replace(/[-\s]/g,'');
-   const matches=gasList.filter(g=>g.toLowerCase().replace('-','').includes(q)).sort((a,b)=>(Number(usage[b])||0)-(Number(usage[a])||0));
-   el('ptGas').replaceChildren(...matches.map(g=>new Option(g,g,false,g===chosen)));
-   if(!matches.includes(chosen))el('ptGas').selectedIndex=-1;
+   const clean=s=>norm(s).replace(/[-\s]/g,''),q=clean(el('ptGasSearch').value);
+   const matches=gasList.filter(g=>clean(g+catalog[g]).includes(q));
+   const rows=el('ptGasRows');rows.replaceChildren();
+   for(const fav of [true,false]){
+     const group=matches.filter(g=>favorites.has(g)===fav);if(!group.length)continue;
+     const heading=document.createElement('h3');heading.textContent=fav?'★ Favoritos':'Catálogo';rows.append(heading);
+     for(const g of group){
+       const row=document.createElement('div');row.className='pt-gas-row';
+       const pick=document.createElement('button'),star=document.createElement('button');pick.type=star.type='button';
+       pick.textContent=g+(chosen===g?' ✓':'');pick.setAttribute('aria-pressed',String(chosen===g));
+       const sub=document.createElement('small');sub.textContent=catalog[g];pick.append(sub);
+       pick.onclick=()=>{chosen=g;el('ptGasName').textContent=g;el('ptPicker').close();draw()};
+       star.textContent=fav?'★':'☆';star.setAttribute('aria-label',(fav?'Quitar de favoritos: ':'Agregar a favoritos: ')+g);star.setAttribute('aria-pressed',String(fav));
+       star.dataset.gas=g;star.onclick=()=>{if(fav)favorites.delete(g);else favorites.add(g);
+         try{localStorage.setItem(favKey,JSON.stringify([...favorites]))}catch{}
+         filterGas();rows.querySelector('[data-gas="'+g+'"]').focus()};
+       row.append(pick,star);rows.append(row);
+     }
+   }
    el('ptNoGas').hidden=!!matches.length;
  }
  el('ptGasSearch').oninput=filterGas;
- el('ptPicker').ontoggle=()=>{if(el('ptPicker').open){el('ptGasSearch').value='';filterGas()}};
+ el('ptPick').onclick=()=>{el('ptGasSearch').value='';filterGas();el('ptPicker').showModal()};
+ el('ptClose').onclick=()=>el('ptPicker').close();
+ const rule=el('ptRule'),ticks=el('ptTicks'),pitch=9;
+ let lastScale='',reading=0,drag=null;
+ function buildScale(gas,lo,hi,p0,p1){
+   const key=gas+':'+meters;if(lastScale===key)return;lastScale=key;
+   let svg='<path d="M60 '+(lo*pitch)+'V'+(hi*pitch)+'" stroke="currentColor"/>';
+   function tick(t,label,left,big){
+     const y=t*pitch,x=60+(left?-1:1)*(big?12:5);
+     svg+='<path d="M60 '+y+'H'+x+'" stroke="currentColor"/>';
+     if(big)svg+='<text x="'+(left?45:75)+'" y="'+(y+3.7)+'" text-anchor="'+(left?'end':'start')+'">'+label+'</text>';
+   }
+   for(let t=Math.ceil(lo);t<=hi;t++)tick(t,t,false,t%5===0);
+   let lastY=-Infinity;
+   for(let p=Math.ceil(p0/5)*5;p<=p1;p+=5){
+     const t=HscPT.convert(gas,false,p,meters),big=p%10===0&&t*pitch-lastY>=18;
+     tick(t,p,true,big);if(big)lastY=t*pitch;
+   }
+   ticks.innerHTML=svg;
+ }
+ function dial(t){
+   const [lo,hi]=HscPT.limits(chosen,true);
+   temp.value=(Math.min(Math.floor(hi*10)/10,Math.max(Math.ceil(lo*10)/10,t))).toFixed(1);fromTemp=true;draw();
+ }
+ rule.onpointerdown=e=>{if(!e.isPrimary||e.button!==0)return;drag={y:e.clientY,t:reading,id:e.pointerId};rule.setPointerCapture(e.pointerId)};
+ rule.onpointermove=e=>{if(drag&&drag.id===e.pointerId)dial(drag.t+(drag.y-e.clientY)*320/rule.getBoundingClientRect().height/pitch)};
+ rule.onlostpointercapture=()=>{drag=null};
+ rule.onkeydown=e=>{const delta={ArrowUp:.1,ArrowRight:.1,ArrowDown:-.1,ArrowLeft:-.1,PageUp:5,PageDown:-5}[e.key];
+   if(delta!==undefined){e.preventDefault();dial(reading+delta)}};
  function draw(){
-   const blend=chosen==='R-410A';el('ptPhaseLabel').hidden=!blend;
+   const blend=catalog[chosen]==='Mezcla';el('ptPhaseLabel').hidden=!blend;
+   const nist={'R-290':'C74986','R-600':'C106978'}[chosen];
+   el('ptSource').textContent=nist?'NIST Chemistry WebBook':'Forane de Arkema';
+   el('ptSource').href=nist?'https://webbook.nist.gov/cgi/cbook.cgi?Mask=4&ID='+nist:'https://forane.arkema.com/en/resources/forane-pt-app/';
    const gas=chosen+(blend?':'+el('ptPhase').value:'');
    const [p0,p1]=HscPT.limits(gas,false,meters),[t0,t1]=HscPT.limits(gas,true);
    el('ptChartBounds').textContent=' · '+fmt(p0)+'–'+fmt(p1)+' psig';
@@ -97,22 +166,25 @@ body:has(.view.active[data-view="pt"]) [data-nav="tools"]{color:var(--brand-2)}
    const input=fromTemp?temp:pressure,other=fromTemp?pressure:temp,raw=input.value.trim().replace(',','.');
    const value=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)?Number(raw):NaN;
    const result=HscPT.convert(gas,fromTemp,value,meters);
+   buildScale(gas,t0,t1,p0,p1);
+   el('ptGasInfo').textContent=chosen+' · '+(blend?(el('ptPhase').value==='vapor'?'Rocío (vapor)':'Burbuja (líquido)'):'Refrigerante puro')+'. Tabla: '+fmt(t0)+' a '+fmt(t1)+' °C.';
+   rule.style.opacity=result===null?'.5':'1';
+   el('ptBand').style.visibility=result===null?'hidden':'visible';
    other.value=result===null?'':result.toFixed(1);
    for(const id of ['ptGuide','ptDot'])el(id).style.display=result===null?'none':'';
    if(result!==null){
      const t=fromTemp?value:result,p=fromTemp?result:value;
+     reading=t;ticks.setAttribute('transform','translate(0 '+(160-t*pitch)+')');
+     rule.setAttribute('aria-valuenow',t.toFixed(2));rule.setAttribute('aria-valuetext',fmt(p)+' psig · '+fmt(t)+' °C');
      slider.value=t;el('ptDot').setAttribute('cx',x(t));el('ptDot').setAttribute('cy',y(p));
      el('ptGuide').setAttribute('d','M8 '+y(p)+'H'+x(t)+'V110');
    }
    const [lo,hi]=fromTemp?[t0,t1]:[p0,p1];
-   el('ptRange').textContent=result===null?'Introduce de '+fmt(Math.ceil(lo*10)/10)+' a '+fmt(Math.floor(hi*10)/10)+(fromTemp?' °C.':' psig.'):'Toca cualquiera de las dos lecturas para editarla.';
+   if(result===null)rule.setAttribute('aria-valuetext','Sin lectura válida');
+   el('ptRange').textContent=result===null?'Introduce de '+fmt(Math.ceil(lo*10)/10)+' a '+fmt(Math.floor(hi*10)/10)+(fromTemp?' °C.':' psig.'):'Desliza la regla o toca una lectura.';
  }
  pressure.oninput=()=>{fromTemp=false;draw()};temp.oninput=()=>{fromTemp=true;draw()};
  slider.oninput=()=>{temp.value=slider.value;fromTemp=true;draw()};
- el('ptGas').onchange=()=>{if(!gasList.includes(el('ptGas').value))return;
-   chosen=el('ptGas').value;el('ptGasName').textContent=chosen;usage[chosen]=(Number(usage[chosen])||0)+1;
-   try{localStorage.setItem('hsc.pt.gases.v1',JSON.stringify(usage))}catch{}
-   el('ptPicker').open=false;draw()};
  el('ptPhase').onchange=draw;locationLabel();draw();
 })();
 </script>
