@@ -1,0 +1,45 @@
+<style>
+.bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tool-grid,.pt-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.tool-grid button,.pt-box{padding:16px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--text);text-align:left}
+.tool-grid button{font:inherit;font-weight:700;min-height:96px}
+.tool-grid b,.tool-grid small{display:block}.tool-grid b{font-size:1.4rem;color:var(--brand-2)}.tool-grid small{color:var(--muted);font-weight:400}
+.pt-box label{display:grid;gap:6px}.pt-output{padding:16px;border-radius:14px;background:var(--deep);margin-top:16px;border-left:4px solid var(--brand)}
+.pt-output output{display:block;font-size:2rem;font-weight:700}
+body:has(.view.active[data-view="pt"]) [data-nav="tools"]{color:var(--brand-2)}
+</style>
+<section class="view" data-view="tools">
+ <label class="field">Buscar herramienta<input id="toolSearch" type="search" placeholder="Presión, refrigerante, manuales…"></label>
+ <div class="tool-grid">
+  <button id="ptOpen" type="button" data-keywords="refrigerante manómetro r-22 r-134a"><b aria-hidden="true">◴</b>Presión y temperatura</button>
+  <button type="button" disabled><b aria-hidden="true">ϟ</b>Eléctrico<small>Próximamente</small></button>
+  <button type="button" disabled><b aria-hidden="true">⚙</b>Mecánico<small>Próximamente</small></button>
+  <button type="button" disabled><b aria-hidden="true">▤</b>Manuales<small>Próximamente</small></button>
+ </div><p id="toolEmpty" hidden>Sin coincidencias.</p>
+</section>
+<section class="view" data-view="pt">
+ <div class="pt-box">
+  <label>Refrigerante<select id="ptGas"><option>R-134a</option><option>R-22</option></select></label>
+  <div class="pt-modes"><button type="button" class="primary" id="ptP" aria-pressed="true">Presión → Temp.</button><button type="button" class="secondary" id="ptT" aria-pressed="false">Temp. → Presión</button></div>
+  <label><span id="ptLabel">Presión manométrica (psig)</span><input id="ptValue" inputmode="decimal" value="27.8" autocomplete="off"></label>
+  <div class="pt-output" aria-live="polite"><span id="ptTitle">Temperatura de saturación</span><output id="ptAnswer"></output></div>
+  <p id="ptRange" class="muted"></p><small>Referencia: nivel del mar (1 atm). Valores interpolados de la <a href="https://forane.arkema.com/en/resources/forane-pt-app/" target="_blank" rel="noopener">tabla Forane de Arkema</a>.</small>
+ </div>
+</section>
+<script src="{{ url_for('static',filename='technical_pt.js') }}"></script>
+<script>
+(()=>{
+ const el=id=>document.getElementById(id),fmt=n=>Number(n.toFixed(1)).toLocaleString('es-MX'), norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ el('toolSearch').oninput=e=>{let count=0;document.querySelectorAll('.tool-grid button').forEach(b=>{b.hidden=!norm(b.textContent+' '+(b.dataset.keywords||'')).includes(norm(e.target.value.trim()));if(!b.hidden)count++});el('toolEmpty').hidden=!!count};
+ let reverse=false;
+ function result(){const raw=el('ptValue').value.trim().replace(',','.');return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)?HscPT.convert(el('ptGas').value,reverse,Number(raw)):null}
+ function draw(){const r=result(),unit=reverse?'°C':'psig',bounds=HscPT.limits(el('ptGas').value,reverse);
+   el('ptLabel').textContent=reverse?'Temperatura de saturación (°C)':'Presión manométrica (psig)';
+   el('ptTitle').textContent=reverse?'Presión manométrica':'Temperatura de saturación';
+   el('ptAnswer').textContent=r===null?'—':fmt(r)+(reverse?' psig':' °C');
+   el('ptRange').textContent=(r===null&&el('ptValue').value?'Introduce un valor dentro del rango: ':'Rango de consulta: ')+fmt(Math.ceil(bounds[0]*10)/10)+' a '+fmt(Math.floor(bounds[1]*10)/10)+' '+unit;
+   [el('ptP'),el('ptT')].forEach((b,i)=>{const on=Boolean(i)===reverse;b.className=on?'primary':'secondary';b.setAttribute('aria-pressed',String(on))})}
+ function mode(next){if(next===reverse)return;const r=result();reverse=next;el('ptValue').value=r===null?'':String(Number(r.toFixed(4)));draw()}
+ el('ptP').onclick=()=>mode(false);el('ptT').onclick=()=>mode(true);el('ptValue').oninput=draw;el('ptGas').onchange=draw;draw();
+})();
+</script>

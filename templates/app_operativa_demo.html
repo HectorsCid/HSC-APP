@@ -367,9 +367,10 @@
     </section>
 
     <section class="view" data-view="inviteAccept"><div class="accept-wrap"><div class="accept-logo">HSC</div><article class="accept-card"><div class="eyebrow" style="text-align:center">Invitación segura</div><h2>Bienvenido a HSC Partner</h2><p>Héctor Silva Cid te invitó a consultar la información de Visscher Caravelle.</p><div class="scope"><b>Tu acceso incluye</b><span>Equipos, reportes de servicio, documentos y fallas reportadas.</span></div><div class="field"><label>Nombre</label><input value="María Nieves"></div><div class="field" style="margin-top:12px"><label>Crear contraseña</label><input type="password" placeholder="Mínimo 8 caracteres"></div><div class="field" style="margin-top:12px"><label>Confirmar contraseña</label><input type="password"></div><button class="primary wide" style="margin-top:16px" id="acceptInvite">Aceptar e instalar HSC Partner</button><button class="secondary wide" style="margin-top:9px" id="cancelAccept">Ahora no</button></article></div></section>
+    {% include '_technical_tools.html' %}
   </main>
 
-  <nav class="bottom-nav"><button class="nav-btn" id="navOne" data-nav="agenda"><span>▦</span><em>Agenda</em></button><button class="nav-btn active" id="navTwo" data-nav="clients"><span>♙</span><em>Clientes</em></button><button class="nav-btn" id="navThree" data-nav="profile"><span>◎</span><em>Perfil</em></button></nav>
+<nav class="bottom-nav"><button class="nav-btn" id="navOne" data-nav="agenda"><span>▦</span><em>Agenda</em></button><button class="nav-btn active" id="navTwo" data-nav="clients"><span>♙</span><em>Clientes</em></button><button class="nav-btn" data-nav="tools"><span>⚒</span><em>Herramientas</em></button><button class="nav-btn" id="navThree" data-nav="profile"><span>◎</span><em>Perfil</em></button></nav>
 </div>
 
 <div class="modal" id="syncDiagnosticsModal"><div class="sheet"><div class="eyebrow">Sólo propietario</div><h2>Diagnóstico de sincronización</h2><p id="syncDiagSummary">Revisa Google, la base operativa y los envíos pendientes.</p><section class="sync-recovery" id="syncRecoveryPanel" hidden aria-live="polite"><h3 data-recovery-title>Sincronización pausada</h3><p data-recovery-explanation>Los cambios están guardados en HSC. Esperan a que se revise una entrega que Google no confirmó.</p><dl></dl><button class="primary" type="button">Revisar y reanudar</button></section><div class="stats"><div class="stat"><b id="syncDiagGoogle">—</b><span>Hoja Matriz</span></div><div class="stat"><b id="syncDiagPending">—</b><span>Envíos pendientes</span></div><div class="stat"><b id="syncDiagLast">—</b><span>Última importación</span></div></div><div class="form-section"><b>Detalle</b><p class="editor-note" id="syncDiagDetail">Ejecuta el diagnóstico para consultar el estado actual.</p><div class="user-list" id="syncDiagIssues"></div></div><div class="sheet-actions"><button class="secondary" id="closeSyncDiagnostics" type="button">Cerrar</button><button class="secondary" id="runSyncDiagnostics" type="button">Revisar ahora</button><button class="primary" id="retrySyncDiagnostics" type="button">Sincronizar ahora</button></div><p class="editor-note">Las filas con avisos se señalan aquí. Una entrega de Google sin confirmación pausa los siguientes envíos hasta revisar su estado.</p></div></div>
@@ -747,6 +748,7 @@
   function browserNavigationUrl(view=current,guard=false){const url=new URL(location.href);url.hash=guard?'hsc-proteccion':`hsc-${view}`;return `${url.pathname}${url.search}${url.hash}`;}
   function writeBrowserNavigation(replace=false,guard=false,view=current,stack=historyStack){if(!browserHistoryReady)return;const state=browserNavigationState(guard,view,stack),url=browserNavigationUrl(view,guard);if(replace)window.history.replaceState(state,'',url);else window.history.pushState(state,'',url);}
   function canonicalPath(view){
+    if(view==='pt')return ['tools','pt'];
     if(current==='client'&&view==='clientEditor')return ['clients','client','clientEditor'];
     if(clientHubViews.includes(view))return ['clients','client',view];
     if(currentMode!=='partner'&&((current==='clientDevices'&&['equipment','equipmentEditor'].includes(view))||(current==='clientHistory'&&view==='reportView')||(current==='clientSettings'&&view==='clientEditor')))return ['clients','client',current,view];
@@ -762,6 +764,7 @@
     return paths[view]||[view];
   }
   function parentView(view){
+    if(view==='pt')return 'tools';
     if(view==='clientEditor'&&historyStack.at(-2)==='client')return 'client';
     if(clientHubViews.includes(view))return 'client';
     if(historyStack.at(-1)===view&&clientHubViews.includes(historyStack.at(-2)))return historyStack.at(-2);
@@ -786,6 +789,8 @@
   function showView(name,push=true){if(name===current){$('#backBtn').hidden=false;applyAccess();saveOperationalNavigation();if(name==='partnerDocuments')loadPartnerDocuments();return;}if(push)historyStack=canonicalPath(name);current=name;$$('.view').forEach(v=>v.classList.toggle('active',v.dataset.view===name));$('#eyebrow').textContent=views[name][0];$('#screenTitle').textContent=views[name][1];$('#backBtn').hidden=false;navMode(currentMode);$('.bottom-nav').hidden=currentMode==='partner'||name==='inviteAccept'||name==='report';$$('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.nav===name||(clientHubViews.includes(name)||name==='client'||name==='equipment'||name==='report'||name==='clientEditor'||name==='equipmentEditor')&&b.dataset.nav==='clients'));applyAccess();saveOperationalNavigation();if(name==='clientDevices'||(name==='client'&&document.body.dataset.clientLayout==='classic'))hydratePhotos($('#equipmentList'),12);if(name==='agenda')renderAgenda();if(name==='expenses')renderExpenses();if(name==='users')loadUsers();if(name==='partnerDocuments')loadPartnerDocuments();if(browserHistoryReady&&!handlingHistoryPop)writeBrowserNavigation(true,false,name,historyStack);scrollTo({top:0,behavior:'smooth'});}
   async function goBack(){const modal=document.querySelector('.modal.open');if(modal){if(modal.id==='visitRequestModal'){closeVisitRequest();return;}if(modal.id==='taskModal'&&taskFromCalendar){returnToMonthCalendar();return;}modal.classList.remove('open');return;}if(current==='worklist'&&journeyUi?.detailClient()){openClient(journeyUi.detailClient());return;}const target=parentView(current);if(target===current)return;await showView(target,false);if(current!==target)return;historyStack=canonicalPath(target);if(browserHistoryReady&&!handlingHistoryPop)writeBrowserNavigation(true,false,target,historyStack)}
   function openRoot(name){if(name===current)return;historyStack=[name];showView(name,false);if(browserHistoryReady)writeBrowserNavigation(true,false,name,historyStack);}
+  Object.assign(views,{tools:['HSC Técnico','Herramientas'],pt:['Herramientas','Presión y temperatura']});
+  $('#ptOpen').onclick=()=>showView('pt');
   let restoringReportOpen=false;
   function consumeNotificationDestination(){const url=new URL(location.href),params=new URLSearchParams(url.search);if(['open','client','fault'].some(key=>params.has(key))){for(const key of ['open','client','fault'])url.searchParams.delete(key);window.history.replaceState(window.history.state,'',`${url.pathname}${url.search}${url.hash}`);}return params;}
   function restoreOperationalNavigation(){
