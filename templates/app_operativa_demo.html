@@ -292,6 +292,7 @@
       <article class="welcome"><div class="eyebrow" id="taskDetailMeta">Pendiente</div><h2 id="taskDetailTitle">Actividad</h2><p id="taskDetailText"></p></article>
       <div class="section-head"><h2>Información</h2><span class="access-state pending" id="taskDetailStatus">Programada</span></div>
       <div class="user-list" id="taskDetailClient"></div>
+      {% if agenda_wa_test %}<button type="button" class="secondary" id="waAgendaTest" hidden>Probar aviso a mi WhatsApp</button>{% endif %}
       <div class="section-head"><h2>Equipo relacionado</h2><span class="count" id="taskEquipmentSummary"></span></div><div class="equipment-list" id="taskEquipment"></div>
       <div class="actions"><button class="primary" id="taskStart">Iniciar reporte</button><button class="secondary" id="taskComplete">Terminar tarea</button><button class="primary" id="confirmVisitFromTask" hidden>Confirmar / ajustar visita</button></div>
       <div class="actions"><button class="secondary" id="editTask" type="button" hidden>Cambiar fecha / responsables</button><button class="secondary" id="cancelTask" type="button" hidden>Cancelar actividad</button></div>
@@ -1442,6 +1443,18 @@ function equipmentCard(e){const meta=equipmentMeta[e[0]];return `<div class="equ
     $('#confirmVisitFromTask').hidden=!account.isOwner||matrixTasks.find(item=>item.id===id)?.status!=='Solicitada';
     $('#confirmVisitFromTask').onclick=()=>prepareVisitConfirmation(id);
     const task=matrixTasks.find(item=>item.id===id);if(!task)return;selectedTask=id;
+    const probe=$('#waAgendaTest');
+    if(probe){
+      probe.hidden=!account.isOwner||account.id!=='owner'||currentMode==='partner'||!!task.pending_upload;
+      probe.onclick=async()=>{
+        if(probe.disabled||probe.hidden||!navigator.onLine){toast('La prueba requiere conexión.');return}
+        probe.disabled=true;
+        try{
+          const r=await fetch('/api/operaciones/agenda/'+encodeURIComponent(id)+'/whatsapp-test',{method:'POST',headers:{'Content-Type':'application/json','X-HSC-Agenda-Test':'manual'},body:'{}',redirect:'error'});
+          const result=await r.json();toast(r.ok&&result.ok?'Meta aceptó la prueba. Revisa tu WhatsApp.':result.error||'No se confirmó el envío.');
+        }catch(_){toast('Sin confirmación. Revisa tu WhatsApp antes de reintentar.')}finally{probe.disabled=false}
+      };
+    }
     const client=clients.find(item=>item[1]===task.client_id),equipmentRow=equipment.find(item=>item[0]===task.equipment_id);
     $('#taskDetailMeta').textContent=`${localDate(task.scheduled_date).toLocaleDateString('es-MX',{day:'numeric',month:'long'})} · ${task.scheduled_time||'Sin hora'}`;
     $('#taskDetailTitle').textContent=task.title;$('#taskDetailText').textContent=task.details||'Sin indicaciones adicionales.';$('#taskDetailStatus').textContent=task.status||'Pendiente';

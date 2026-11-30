@@ -71,6 +71,14 @@ from reportes_bp import (
 )
 from operaciones_matrix import read_operaciones_matrix
 from operaciones_store import OperationsStore
+import agenda_whatsapp_test
+
+def _agenda_task_exists(task_id):
+    with OPERACIONES_STORE.connection() as conn:
+        return conn.execute(f"SELECT 1 FROM operations_tasks WHERE id={OPERACIONES_STORE.placeholder}",
+                            (task_id,)).fetchone() is not None
+
+app.register_blueprint(agenda_whatsapp_test.make_blueprint(_agenda_task_exists))
 from memory_diagnostics import trace_memory
 from operaciones_sync import sync_operations_outbox
 
@@ -3188,6 +3196,7 @@ def _render_operations_app(app_kind=None):
         'app_operativa_demo.html',
         operations_role=role or "technician",
         operations_is_owner=role == "admin",
+        agenda_wa_test=(app_kind != "partner" and agenda_whatsapp_test.is_test_owner() and agenda_whatsapp_test.enabled()),
         operations_app_kind=app_kind,
         operations_app_name=app_name,
         operations_manifest_url=url_for(manifest_endpoint),
