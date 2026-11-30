@@ -59,12 +59,22 @@ def make_blueprint(load_task):
     return bp
 
 
-def send_owner_template(name, fields):
+def owner_config():
     phone_id = os.getenv("HSC_WA_TEST_PHONE_ID", "")
     recipient = os.getenv("HSC_WA_TEST_OWNER_NUMBER", "")
     token = os.getenv("HSC_WA_TEST_TOKEN", "").strip()
-    if not (re.fullmatch(r"[0-9]{1,30}", phone_id)
-            and re.fullmatch(r"[1-9][0-9]{7,14}", recipient) and token):
+    for field, valid in (("phone_id", re.fullmatch(r"[0-9]{1,30}", phone_id)),
+                         ("recipient", re.fullmatch(r"[1-9][0-9]{7,14}", recipient)),
+                         ("token", re.fullmatch(r"[!-~]+", token))):
+        if not valid:
+            raise ValueError(field)
+    return phone_id, recipient, token
+
+
+def send_owner_template(name, fields):
+    try:
+        phone_id, recipient, token = owner_config()
+    except ValueError:
         return "Falta configurar la prueba en el servidor.", 503
     template = {"name": name, "language": {"code": "es_MX"},
                 "components": [{"type": "body", "parameters": [

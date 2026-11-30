@@ -11,13 +11,21 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import requests
 from flask import Blueprint, request
-from agenda_whatsapp_test import enabled, send_owner_template
+from agenda_whatsapp_test import enabled, owner_config, send_owner_template
+
+
+def expense_config():
+    try:
+        return owner_config()
+    except ValueError as exc:
+        logging.getLogger(__name__).warning("WA_EXPENSE_SEND reason=config field=%s", exc.args[0])
+        raise RuntimeError("Configuración de WhatsApp incompleta o inválida") from None
 
 
 def media_bytes(media_id):
     if not re.fullmatch(r"[0-9]{1,40}", media_id):
         raise ValueError("Ticket inválido")
-    headers = {"Authorization": "Bearer " + os.environ["HSC_WA_TEST_TOKEN"]}
+    headers = {"Authorization": "Bearer " + expense_config()[2]}
     r = requests.get("https://graph.facebook.com/v25.0/" + media_id, headers=headers,
                      timeout=8, allow_redirects=False)
     r.raise_for_status()
@@ -113,6 +121,7 @@ def process(store, owner, m, receipt):
 
 
 def deliver(reply):
+    phone, owner, token = expense_config()
     if "notice" in reply:
         err, _ = send_owner_template("hsc_gasto_registrado", reply["notice"])
         if err:
@@ -123,10 +132,15 @@ def deliver(reply):
         data = {"type": "interactive", "interactive": {"type": "button", "body": {"text": reply["text"]},
                 "action": {"buttons": [{"type": "reply", "reply": {"id": k + ":" + reply["id"], "title": t}}
                                        for k, t in (("save", "Guardar"), ("discard", "Descartar"))]}}}
-    r = requests.post("https://graph.facebook.com/v25.0/" + os.environ["HSC_WA_TEST_PHONE_ID"] + "/messages",
-                      json=dict(data, messaging_product="whatsapp", to=os.environ["HSC_WA_TEST_OWNER_NUMBER"]),
-                      headers={"Authorization": "Bearer " + os.environ["HSC_WA_TEST_TOKEN"]},
-                      timeout=10, allow_redirects=False)
+    try:
+        r = requests.post("https://graph.facebook.com/v25.0/" + phone + "/messages",
+                          json=dict(data, messaging_product="whatsapp", to=owner),
+                          headers={"Authorization": "Bearer " + token}, timeout=10, allow_redirects=False)
+    except requests.RequestException as exc:
+        reason = "timeout" if isinstance(exc, requests.Timeout) else (
+            "connection" if isinstance(exc, requests.ConnectionError) else "request")
+        logging.getLogger(__name__).warning("WA_EXPENSE_SEND reason=%s", reason)
+        raise RuntimeError("Sin confirmación de WhatsApp") from None
     try:
         payload = r.json()
     except ValueError:

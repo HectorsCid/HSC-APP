@@ -13,7 +13,7 @@ from operaciones_store import OperationsStore
 
 
 class OutboundMessage(unittest.TestCase):
-    @patch.dict(os.environ, HSC_WA_TEST_PHONE_ID="123", HSC_WA_TEST_TOKEN="fiction",
+    @patch.dict(os.environ, HSC_WA_TEST_PHONE_ID="123", HSC_WA_TEST_TOKEN=" fiction\r\n",
                 HSC_WA_TEST_OWNER_NUMBER="15550101234")
     @patch("expense_whatsapp.requests.post")
     def test_confirmation_payload_at_http_boundary(self, post):
@@ -21,6 +21,7 @@ class OutboundMessage(unittest.TestCase):
         post.return_value.json.return_value = {"messages": [{"id": "mock-id"}]}
         deliver({"text": "Prueba · $10.00 MXN", "id": "draft-1"})
         post.assert_called_once()
+        self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer fiction")
         self.assertEqual(post.call_args.kwargs["json"], {
             "messaging_product": "whatsapp", "to": "15550101234", "type": "interactive",
             "interactive": {"type": "button", "body": {"text": "Prueba · $10.00 MXN"},
@@ -29,6 +30,22 @@ class OutboundMessage(unittest.TestCase):
                                 {"type": "reply", "reply": {"id": "discard:draft-1", "title": "Descartar"}},
                             ]}},
         })
+
+
+    @patch.dict(os.environ, HSC_WA_TEST_PHONE_ID="123", HSC_WA_TEST_TOKEN=" ",
+                HSC_WA_TEST_OWNER_NUMBER="15550101234")
+    @patch("expense_whatsapp.requests.post")
+    def test_config_and_transport_diagnostics_are_redacted(self, post):
+        from requests import ConnectionError
+        with self.assertLogs("expense_whatsapp") as captured, self.assertRaises(RuntimeError):
+            deliver({"text": "demo"})
+        post.assert_not_called()
+        self.assertIn("reason=config field=token", captured.output[0])
+        post.side_effect = ConnectionError("sensitive-debug-detail")
+        with patch.dict(os.environ, HSC_WA_TEST_TOKEN="fiction"), self.assertLogs("expense_whatsapp") as captured, self.assertRaises(RuntimeError):
+            deliver({"text": "demo"})
+        self.assertIn("reason=connection", captured.output[0])
+        self.assertNotIn("sensitive-debug-detail", captured.output[0])
 
 
 class Pilot(unittest.TestCase):
