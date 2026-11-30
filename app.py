@@ -374,13 +374,20 @@ def cerrar_sesion():
     return redirect(url_for("acceso"))
 
 
+@app.get("/privacidad")
+def privacidad_hsc_agenda():
+    return render_template("privacidad_hsc_agenda.html", responsable="Héctor Silva Cid",
+                           domicilio="Av. La Cantera 2800, Ciudad del Sol, Querétaro, Querétaro, C.P. 76116, México",
+                           correo="hectorsc@hscrefrigeracion.com", fecha="30 de noviembre de 2026")
+
+
 @app.before_request
 def _require_app_login():
     endpoint = request.endpoint or ""
     if endpoint in {
         "acceso", "healthz", "health", "health_check", "ping_root",
         "pwa_manifest", "pwa_technician_manifest", "pwa_partner_manifest", "pwa_service_worker",
-        "accept_operations_invite", "wa_expense.webhook",
+        "accept_operations_invite", "wa_expense.webhook", "privacidad_hsc_agenda",
         "operations_offline_shell",
     }:
         return None
