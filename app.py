@@ -73,12 +73,14 @@ from operaciones_matrix import read_operaciones_matrix
 from operaciones_store import OperationsStore
 import agenda_whatsapp_test
 
-def _agenda_task_exists(task_id):
-    with OPERACIONES_STORE.connection() as conn:
-        return conn.execute(f"SELECT 1 FROM operations_tasks WHERE id={OPERACIONES_STORE.placeholder}",
-                            (task_id,)).fetchone() is not None
+def _agenda_notice_task(task_id):
+    return agenda_whatsapp_test.load_notice_task(OPERACIONES_STORE, task_id)
 
-app.register_blueprint(agenda_whatsapp_test.make_blueprint(_agenda_task_exists))
+app.register_blueprint(agenda_whatsapp_test.make_blueprint(_agenda_notice_task))
+import expense_whatsapp
+app.register_blueprint(expense_whatsapp.blueprint(
+    lambda: OPERACIONES_STORE, lambda *args: store_operations_expense_receipt(*args),
+    lambda: _invalidate_operations_cache()))
 from memory_diagnostics import trace_memory
 from operaciones_sync import sync_operations_outbox
 
@@ -378,7 +380,7 @@ def _require_app_login():
     if endpoint in {
         "acceso", "healthz", "health", "health_check", "ping_root",
         "pwa_manifest", "pwa_technician_manifest", "pwa_partner_manifest", "pwa_service_worker",
-        "accept_operations_invite",
+        "accept_operations_invite", "wa_expense.webhook",
         "operations_offline_shell",
     }:
         return None
@@ -3487,6 +3489,22 @@ def api_operaciones_profile_photo():
     response = send_file(io.BytesIO(cached["content"]), mimetype=cached["mime_type"])
     response.headers["Cache-Control"] = "private, max-age=2592000, immutable"
     return response
+
+
+@app.route('/api/operaciones/users/<user_id>/whatsapp', methods=['GET', 'POST'])
+def api_technician_whatsapp(user_id):
+    if not agenda_whatsapp_test.is_test_owner():
+        return jsonify(ok=False, error="Solo el propietario puede administrar WhatsApp."), 403
+    changes = request.get_json(silent=True) if request.method == 'POST' else None
+    if request.method == 'POST' and not isinstance(changes, dict):
+        return jsonify(ok=False, error="Datos de configuración inválidos."), 400
+    try:
+        settings = OPERACIONES_STORE.technician_whatsapp(user_id, changes)
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    if settings is None:
+        return jsonify(ok=False, error="Técnico no encontrado."), 404
+    return jsonify(ok=True, settings=settings)
 
 
 @app.post('/api/operaciones/users/<path:user_id>/permissions')

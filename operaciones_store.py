@@ -184,6 +184,12 @@ class OperationsStore(SheetDeliveryMixin):
             return
         blob_type = "BYTEA" if self.dialect == "postgres" else "BLOB"
         statements = [
+            "CREATE TABLE IF NOT EXISTS wa_expense_drafts (owner_key TEXT PRIMARY KEY, draft TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS wa_expense_messages (id TEXT PRIMARY KEY, response TEXT NOT NULL, state TEXT NOT NULL)",
+            """CREATE TABLE IF NOT EXISTS operations_owner_wa (
+                id TEXT PRIMARY KEY, template TEXT NOT NULL, params TEXT NOT NULL,
+                created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending')""",
+            "CREATE INDEX IF NOT EXISTS idx_owner_wa_pending ON operations_owner_wa(status,created_at)",
             "CREATE TABLE IF NOT EXISTS billing_policy_rules (client_id TEXT PRIMARY KEY, rules TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS billing_contract_rules (client_id TEXT NOT NULL, policy TEXT NOT NULL, rules TEXT NOT NULL, PRIMARY KEY(client_id,policy))",
             "CREATE TABLE IF NOT EXISTS billing_policy_signers (client_id TEXT NOT NULL, policy TEXT NOT NULL, signer TEXT NOT NULL, recipient TEXT NOT NULL, PRIMARY KEY(client_id,policy))",
@@ -390,6 +396,8 @@ class OperationsStore(SheetDeliveryMixin):
             self._ensure_column(conn, "operations_faults", "resolution_notes", "TEXT NOT NULL DEFAULT ''")
             self._ensure_column(conn, "operations_faults", "deleted_at", "TEXT NOT NULL DEFAULT ''")
             self._ensure_column(conn, "operations_users", "photo_ref", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column(conn, "operations_users", "wa_authorized_at", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column(conn, "operations_users", "wa_enabled", "INTEGER NOT NULL DEFAULT 0")
             conn.execute("CREATE TABLE IF NOT EXISTS operations_sheet_recoveries (id TEXT PRIMARY KEY, resource_key TEXT NOT NULL, attempt_id TEXT NOT NULL, payload_json TEXT NOT NULL, resumed_at TEXT NOT NULL, UNIQUE(resource_key,attempt_id))")
             self._ensure_column(conn, "operations_sheet_deliveries", "details_json", "TEXT NOT NULL DEFAULT '{}'")
             self._ensure_column(conn, "operations_evidence", "lease_token", "TEXT NOT NULL DEFAULT ''")
@@ -1431,7 +1439,11 @@ class OperationsStore(SheetDeliveryMixin):
         with self.connection() as conn:
             from equipment_retirement import require_reference
             require_reference(self, conn, _text(item.get('equipment_id')))
-            existing = conn.execute(f"SELECT created_at,notify_client,notice_state FROM operations_tasks WHERE id={p}", (task_id,)).fetchone()
+            if self.dialect == 'postgres':
+                conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ('agenda:' + task_id,))
+            elif not conn.in_transaction:
+                conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(f"SELECT created_at,notify_client,notice_state,status,scheduled_date,scheduled_time FROM operations_tasks WHERE id={p}", (task_id,)).fetchone()
             created_at = existing[0] if existing else stamp
             notify_client = bool(item.get('notify_client', bool(existing[1]) if existing else False))
             before = json.loads(existing[2]) if existing and existing[2] else ({'legacy': True} if existing else {})
@@ -1455,6 +1467,8 @@ class OperationsStore(SheetDeliveryMixin):
             conn.execute(f"UPDATE operations_tasks SET notify_client={p},notice_state={p} WHERE id={p}",
                          (int(notify_client), json.dumps(after, ensure_ascii=False), task_id))
             if before != after:
+                from agenda_whatsapp_auto import enqueue_change
+                enqueue_change(self, conn, existing[3:] if existing else None, after, stamp)
                 self._queue_notice_event(conn, {'kind':'task', 'before':before, 'after':after,
                     'actor_id':_text(item.get('actor_id') or item.get('created_by'))}, stamp)
         return next(task for task in self.snapshot()["tasks"] if task["id"] == task_id)
@@ -1601,6 +1615,33 @@ class OperationsStore(SheetDeliveryMixin):
             )
             conn.execute(f"DELETE FROM operations_expenses WHERE id={p}", (expense_id,))
         return True
+
+    def technician_whatsapp(self, user_id, changes=None):
+        """Owner-managed preferences only. Saving does not enqueue a notification."""
+        self.initialize()
+        p = self.placeholder
+        with self.connection() as conn:
+            row = conn.execute(f"SELECT phone,wa_authorized_at,wa_enabled FROM operations_users "
+                               f"WHERE id={p} AND role='technician'", (user_id,)).fetchone()
+            if not row:
+                return None
+            phone, authorized_at, enabled = row
+            if changes is not None:
+                if not isinstance(changes, dict) or not isinstance(changes.get('phone'), str) or any(
+                    type(changes.get(k)) is not bool for k in ('authorized', 'enabled')
+                ):
+                    raise ValueError("Indica teléfono, autorización y estado de avisos.")
+                number = re.sub(r"[\s()-]", "", changes['phone']).removeprefix("+")
+                if number and not re.fullmatch(r"[1-9][0-9]{7,14}", number):
+                    raise ValueError("Usa un número con código de país, por ejemplo +52 y 10 dígitos.")
+                if changes['authorized'] and not number or changes['enabled'] and not changes['authorized']:
+                    raise ValueError("Para activar los avisos se requiere un número autorizado.")
+                stamp = _now()
+                authorized_at = ((authorized_at if phone == number else '') or stamp) if changes['authorized'] else ''
+                phone, enabled = number, changes['enabled']
+                conn.execute(f"UPDATE operations_users SET phone={p},wa_authorized_at={p},wa_enabled={p},updated_at={p} "
+                             f"WHERE id={p} AND role='technician'", (phone, authorized_at, int(enabled), stamp, user_id))
+            return {"phone": phone, "authorized_at": authorized_at, "enabled": bool(enabled)}
 
     def list_users(self):
         self.initialize()

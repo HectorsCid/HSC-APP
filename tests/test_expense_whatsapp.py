@@ -1,0 +1,73 @@
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+from flask import Flask
+from expense_whatsapp import blueprint
+from operaciones_store import OperationsStore
+
+
+class Pilot(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.store = OperationsStore(local_path=Path(tmp.name) / "test.sqlite")
+        self.store.initialize()
+        self.owner = "15550101234"
+        env = patch.dict(os.environ, HSC_WA_TEST_ENABLED="1", HSC_WA_EXPENSE_OWNER_TEST="1",
+                         HSC_WA_APP_SECRET="fiction", HSC_WA_TEST_PHONE_ID="123",
+                         HSC_WA_TEST_OWNER_NUMBER=self.owner)
+        env.start()
+        self.addCleanup(env.stop)
+        self.ticket = Mock(return_value={"drive_ref": "fake-ticket"})
+        app = Flask(__name__)
+        app.register_blueprint(blueprint(lambda: self.store, self.ticket, lambda: None))
+        self.client = app.test_client()
+        mock = patch("expense_whatsapp.deliver")
+        self.reply = mock.start()
+        self.addCleanup(mock.stop)
+
+    def send(self, mid, typ, data, owner=None, key=b"fiction"):
+        msg = {"from": owner or self.owner, "id": mid, "timestamp": "1780524000", "type": typ, typ: data}
+        raw = json.dumps({"object": "whatsapp_business_account", "entry": [{"changes": [{"field": "messages",
+                         "value": {"metadata": {"phone_number_id": "123"}, "messages": [msg]}}]}]}).encode()
+        sig = "sha256=" + hmac.new(key, raw, hashlib.sha256).hexdigest()
+        return self.client.post("/webhooks/whatsapp/gastos", data=raw, content_type="application/json",
+                                headers={"X-Hub-Signature-256": sig}).status_code
+
+    def test_ticket_and_double_save(self):
+        self.assertEqual(self.send("1", "text", {"body": "Gasto 400 gasolina"}), 200)
+        self.send("2", "image", {"id": "123"})
+        click = {"button_reply": {"id": "save:" + self.reply.call_args.args[0]["id"]}}
+        with patch("expense_whatsapp.media_bytes", return_value=b"fake"):
+            for mid in ("3", "3", "4"):
+                self.assertEqual(self.send(mid, "interactive", click), 200)
+        with self.store.connection() as c:
+            self.assertEqual(c.execute("SELECT amount, status, receipt_ref FROM operations_expenses").fetchall(),
+                             [(400, "Pendiente", "fake-ticket")])
+        self.ticket.assert_called_once()
+        self.assertEqual(sum("notice" in a.args[0] for a in self.reply.call_args_list), 1)
+
+    def test_no_ticket_and_missing_fields(self):
+        self.send("1", "text", {"body": "Gasto"})
+        self.send("2", "text", {"body": "250"})
+        self.send("3", "text", {"body": "Estacionamiento"})
+        self.send("4", "interactive", {"button_reply": {"id": "save:" + self.reply.call_args.args[0]["id"]}})
+        self.ticket.assert_not_called()
+        with self.store.connection() as c:
+            self.assertEqual(c.execute("SELECT concept, receipt_ref FROM operations_expenses").fetchone(),
+                             ("Estacionamiento", ""))
+
+    def test_ignore_and_discard(self):
+        self.assertEqual(self.send("1", "text", {"body": "Gasto 400 demo"}, key=b"wrong"), 403)
+        self.send("1", "text", {"body": "Gasto 400 demo"}, owner="15550109999")
+        self.reply.assert_not_called()
+        self.send("2", "text", {"body": "Gasto 400 demo"})
+        self.send("3", "interactive", {"button_reply": {"id": "discard:" + self.reply.call_args.args[0]["id"]}})
+        with self.store.connection() as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM operations_expenses").fetchone()[0], 0)

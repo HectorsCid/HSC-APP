@@ -286,6 +286,17 @@
         <label class="permission danger-zone"><input type="checkbox" data-tech-permission="editIds"><span class="permission-copy"><b>Administrar vínculo con la matriz</b><small>Permiso especial. El ID interno seguirá siendo inmutable.</small></span></label>
       </div><p class="editor-note" id="userAccessExplanation">Sólo el administrador puede cambiar estos permisos.</p></div></div>
       <div class="form-actions"><button class="secondary" type="button" id="cancelPermissions">Cancelar</button><button class="primary" type="button" id="savePermissions">Guardar permisos</button></div>
+      <section class="form-section" id="techWaSection" hidden>
+        <h2>WhatsApp del técnico</h2>
+        <p class="editor-note">Agenda y jornada. Guardar no envía mensajes; las pruebas siguen solo con el propietario.</p>
+        <fieldset id="techWaForm" disabled>
+          <label class="field">Número con código de país<input type="tel" id="techWaPhone" placeholder="+52 y 10 dígitos"></label>
+          <label class="permission"><input type="checkbox" id="techWaConsent"><span>Me autorizó a enviar avisos de Agenda y jornada a este número</span></label>
+          <label class="permission"><input type="checkbox" id="techWaEnabled"><span>Activar avisos de WhatsApp</span></label>
+          <button type="button" class="secondary" id="techWaSave">Guardar WhatsApp</button>
+        </fieldset>
+        <small role="status" id="techWaStatus"></small>
+      </section>
     </section>
 
     <section class="view" data-view="task">
@@ -1674,7 +1685,48 @@ function equipmentCard(e){const meta=equipmentMeta[e[0]];return `<div class="equ
   function bindUserPermissions(){$$('[data-user-permissions]').forEach(button=>button.onclick=()=>{if(button.dataset.userPermissions==='owner'){toast('La cuenta propietaria conserva acceso completo');return;}const user=operationUsers.find(item=>item.id===button.dataset.userPermissions);if(!user)return;selectedPermissionUser=user.id;renderUserCompanyEditor(user);permissionDraft={...user.permissions};$('#permissionUserName').textContent=`Permisos de ${user.name}`;$('#permissionUserStatus').value=user.status==='suspended'?'suspended':'active';$$('[data-tech-permission]').forEach(input=>{input.checked=Boolean(permissionDraft[input.dataset.techPermission]);input.disabled=user.role==='client'});showView('userPermissions')})}
   $('#cancelPermissions').onclick=goBack;
   const notificationPanel=document.createElement('section');notificationPanel.className='form-section';notificationPanel.style.padding='18px';notificationPanel.innerHTML='<h2>Avisos que recibe esta cuenta</h2><p class="editor-note">Estas opciones controlan la campana y el envío al teléfono. Cada dispositivo debe activar sus notificaciones.</p><div id="userNoticeOptions"></div><button class="primary" type="button" id="saveUserNotices">Guardar avisos</button><p id="userNoticeResult" role="status"></p><hr><button class="danger" type="button" id="deleteUserAccount">Eliminar cuenta definitivamente</button><p id="deleteUserHint" class="editor-note">Elimina el acceso y sus invitaciones. Conserva la empresa, equipos, reportes y gastos históricos.</p>';$('[data-view="userPermissions"] .form-actions').before(notificationPanel);
-  async function openNoticeSettings(id){selectedPermissionUser=id;const owner=id==='owner',user=operationUsers.find(item=>item.id===id);$('#permissionUserName').textContent=owner?'Mi cuenta · Administración':`Permisos de ${user?.name||''}`;$('#permissionUserStatus').closest('.form-section').hidden=owner;$('#savePermissions').hidden=owner;$('#deleteUserAccount').hidden=$('#deleteUserHint').hidden=owner;$('#userNoticeOptions').textContent='Cargando avisos…';$('#saveUserNotices').disabled=true;$('#userNoticeResult').textContent='';try{const response=await fetch(`/api/operaciones/avisos/preferences/${encodeURIComponent(id)}`,{cache:'no-store'}),data=await response.json();if(!response.ok)throw Error(data.error);if(selectedPermissionUser!==id)return;$('#userNoticeOptions').innerHTML=Object.entries(data.options).map(([key,label])=>`<label class="permission"><input type="checkbox" data-notice-category="${escapeHtml(key)}" ${data.notifications[key]!==false?'checked':''}><span>${escapeHtml(label)}</span></label>`).join('');$('#saveUserNotices').disabled=false;}catch(error){$('#userNoticeOptions').textContent=error.message}showView('userPermissions')}
+  function syncWaControls(){
+    const consent=$('#techWaConsent'), enabled=$('#techWaEnabled');
+    consent.disabled=!$('#techWaPhone').value.trim();
+    if(consent.disabled)consent.checked=false;
+    enabled.disabled=!consent.checked;
+    if(enabled.disabled)enabled.checked=false;
+  }
+  $('#techWaPhone').oninput=()=>{$('#techWaConsent').checked=false;syncWaControls()};
+  $('#techWaConsent').onchange=syncWaControls;
+  let waViewVersion=0;
+  function paintWa(settings){
+    $('#techWaPhone').value=settings.phone||'';
+    $('#techWaConsent').checked=Boolean(settings.authorized_at);
+    $('#techWaEnabled').checked=settings.enabled;
+    syncWaControls();
+    $('#techWaStatus').textContent=settings.authorized_at?'Autorización registrada: '+settings.authorized_at.slice(0,10):'Sin autorización registrada.';
+  }
+  async function openWaSettings(user){
+    const version=++waViewVersion, visible=account.isOwner && user?.role==='technician';
+    $('#techWaSection').hidden=!visible;
+    $('#techWaForm').disabled=true;
+    if(!visible)return;
+    paintWa({});$('#techWaStatus').textContent='Cargando…';
+    try{
+      const res=await fetch('/api/operaciones/users/'+encodeURIComponent(user.id)+'/whatsapp',{cache:'no-store'});
+      const data=await res.json();
+      if(version!==waViewVersion)return;
+      if(!res.ok||!data.ok)throw Error(data.error||'No se pudo cargar WhatsApp.');
+      paintWa(data.settings);$('#techWaForm').disabled=false;
+    }catch(e){if(version===waViewVersion)$('#techWaStatus').textContent=e.message}
+  }
+  $('#techWaSave').onclick=async()=>{
+    const version=waViewVersion;
+    $('#techWaForm').disabled=true;
+    try{
+      const data=await operationsPost('/api/operaciones/users/'+encodeURIComponent(selectedPermissionUser)+'/whatsapp',{
+        phone:$('#techWaPhone').value,authorized:$('#techWaConsent').checked,enabled:$('#techWaEnabled').checked});
+      if(version===waViewVersion){paintWa(data.settings);toast('Preferencias guardadas. No se envió ningún mensaje.')}
+    }catch(e){if(version===waViewVersion)$('#techWaStatus').textContent=e.message}
+    finally{if(version===waViewVersion)$('#techWaForm').disabled=false}
+  };
+  async function openNoticeSettings(id){selectedPermissionUser=id;const owner=id==='owner',user=operationUsers.find(item=>item.id===id);openWaSettings(user);$('#permissionUserName').textContent=owner?'Mi cuenta · Administración':`Permisos de ${user?.name||''}`;$('#permissionUserStatus').closest('.form-section').hidden=owner;$('#savePermissions').hidden=owner;$('#deleteUserAccount').hidden=$('#deleteUserHint').hidden=owner;$('#userNoticeOptions').textContent='Cargando avisos…';$('#saveUserNotices').disabled=true;$('#userNoticeResult').textContent='';try{const response=await fetch(`/api/operaciones/avisos/preferences/${encodeURIComponent(id)}`,{cache:'no-store'}),data=await response.json();if(!response.ok)throw Error(data.error);if(selectedPermissionUser!==id)return;$('#userNoticeOptions').innerHTML=Object.entries(data.options).map(([key,label])=>`<label class="permission"><input type="checkbox" data-notice-category="${escapeHtml(key)}" ${data.notifications[key]!==false?'checked':''}><span>${escapeHtml(label)}</span></label>`).join('');$('#saveUserNotices').disabled=false;}catch(error){$('#userNoticeOptions').textContent=error.message}showView('userPermissions')}
   const originalBindUserPermissions=bindUserPermissions;bindUserPermissions=function(){originalBindUserPermissions();$$('[data-user-permissions]').forEach(button=>{const previous=button.onclick;button.onclick=()=>{const id=button.dataset.userPermissions,user=operationUsers.find(item=>item.id===id);if(id!=='owner')previous();$$('[data-tech-permission]').forEach(input=>input.closest('label').hidden=user?.role==='client');$('#userAccessExplanation').textContent=user?.role==='client'?'Partner consulta únicamente su empresa: equipos, reportes, cotizaciones, facturas y complementos. Puede reportar y cerrar fallas. No puede crear reportes de mantenimiento ni acceder a administración.':'Los permisos de acciones se guardan con “Guardar permisos”. Los avisos se configuran por separado abajo.';openNoticeSettings(id)}})};
   $('#saveUserNotices').onclick=async()=>{const button=$('#saveUserNotices'),notifications={};$$('[data-notice-category]').forEach(input=>notifications[input.dataset.noticeCategory]=input.checked);button.disabled=true;try{await operationsPost(`/api/operaciones/avisos/preferences/${encodeURIComponent(selectedPermissionUser)}`,{notifications});$('#userNoticeResult').textContent='Avisos guardados.'}catch(error){$('#userNoticeResult').textContent=error.message}finally{button.disabled=false}};
   $('#deleteUserAccount').onclick=async()=>{const user=operationUsers.find(item=>item.id===selectedPermissionUser);if(!user)return;const email=prompt(`Eliminar definitivamente la cuenta de ${user.name}. Se conservarán sus reportes y gastos. Escribe su correo para confirmar: ${user.email}`);if(email===null)return;const button=$('#deleteUserAccount');button.disabled=true;try{const response=await fetch(`/api/operaciones/users/${encodeURIComponent(user.id)}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm_email:email})}),data=await response.json();if(!response.ok)throw Error(data.error);operationUsers=operationUsers.filter(item=>item.id!==user.id);goBack();renderUsers();toast('Cuenta eliminada definitivamente.')}catch(error){toast(error.message)}finally{button.disabled=false}};

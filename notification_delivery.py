@@ -191,6 +191,9 @@ def start(app):
                     drain_operation_events(app)
                     scan_task_reminders(app)
                     drain()
+                    from agenda_whatsapp_auto import drain as drain_owner_whatsapp
+                    from app import OPERACIONES_STORE
+                    drain_owner_whatsapp(OPERACIONES_STORE, app.logger)
                 scan_partner_documents(app)
             except Exception:
                 app.logger.exception('No se pudo procesar la cola de avisos')
