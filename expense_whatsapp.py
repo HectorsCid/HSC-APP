@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 from datetime import datetime, timedelta, timezone
@@ -126,8 +127,45 @@ def deliver(reply):
                       json=dict(data, messaging_product="whatsapp", to=os.environ["HSC_WA_TEST_OWNER_NUMBER"]),
                       headers={"Authorization": "Bearer " + os.environ["HSC_WA_TEST_TOKEN"]},
                       timeout=10, allow_redirects=False)
-    if not 200 <= r.status_code < 300 or not r.json()["messages"][0]["id"]:
+    try:
+        payload = r.json()
+    except ValueError:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    messages = payload.get("messages")
+    if (not 200 <= r.status_code < 300 or not isinstance(messages, list) or not messages
+            or not isinstance(messages[0], dict) or not messages[0].get("id")):
+        error = payload.get("error")
+        code = error.get("code") if isinstance(error, dict) else None
+        sub = error.get("error_subcode") if isinstance(error, dict) else None
+        logging.getLogger(__name__).warning("WA_EXPENSE_SEND http=%d code=%s subcode=%s",
+            r.status_code, code if type(code) is int else "-", sub if type(sub) is int else "-")
         raise RuntimeError("Respuesta sin confirmación")
+
+
+def owner_probe_once(store, logger):
+    """Explicitly enabled, single outbound probe; no draft, expense or payment writes."""
+    if (not enabled() or os.getenv("HSC_WA_EXPENSE_OWNER_TEST") != "1"
+            or os.getenv("HSC_WA_EXPENSE_PROBE") != "owner-20261130" or not store.enabled
+            or not re.fullmatch("[1-9][0-9]{7,14}", os.getenv("HSC_WA_TEST_OWNER_NUMBER", ""))):
+        return
+    store.initialize()
+    probe = "diagnostic:owner-20261130"
+    with store.connection() as c:
+        claimed = c.execute(f"INSERT INTO wa_expense_messages(id,response,state) VALUES "
+                            f"({store.placeholder},'{{}}','claimed') ON CONFLICT(id) DO NOTHING", (probe,)).rowcount
+    if not claimed:
+        return
+    try:
+        deliver({"text": "Prueba de conexión de Gastos HSC. No registra ningún gasto.", "id": probe})
+        outcome = "accepted"
+    except (RuntimeError, requests.RequestException, KeyError):
+        outcome = "unconfirmed"
+    logger.warning("WA_EXPENSE_PROBE outcome=%s", outcome)
+    with store.connection() as c:
+        c.execute(f"UPDATE wa_expense_messages SET state={store.placeholder} WHERE id={store.placeholder}",
+                  (outcome, probe))
 
 
 def _sender_key(number):

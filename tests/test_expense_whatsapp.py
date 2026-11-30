@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from flask import Flask
-from expense_whatsapp import blueprint, deliver
+from expense_whatsapp import blueprint, deliver, owner_probe_once
 from operaciones_store import OperationsStore
 
 
@@ -32,6 +32,15 @@ class OutboundMessage(unittest.TestCase):
 
 
 class Pilot(unittest.TestCase):
+    @patch.dict(os.environ, HSC_WA_EXPENSE_PROBE="owner-20261130")
+    def test_diagnostic_attempt_is_never_repeated(self):
+        self.reply.side_effect = RuntimeError("unconfirmed")
+        for _ in range(2):
+            owner_probe_once(self.store, Mock())
+        self.reply.assert_called_once()
+        with self.store.connection() as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM operations_expenses").fetchone()[0], 0)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

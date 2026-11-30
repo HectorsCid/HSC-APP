@@ -193,6 +193,8 @@ def start(app):
                     drain()
                     from agenda_whatsapp_auto import drain as drain_owner_whatsapp
                     from app import OPERACIONES_STORE
+                    from expense_whatsapp import owner_probe_once
+                    owner_probe_once(OPERACIONES_STORE, app.logger)
                     drain_owner_whatsapp(OPERACIONES_STORE, app.logger)
                 scan_partner_documents(app)
             except Exception:
