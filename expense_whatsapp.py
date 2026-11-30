@@ -130,6 +130,13 @@ def deliver(reply):
         raise RuntimeError("Respuesta sin confirmación")
 
 
+def _sender_key(number):
+    # WhatsApp can deliver the same Mexican number as 52 + ten digits or 521 + ten.
+    if isinstance(number, str) and re.fullmatch(r"521[0-9]{10}", number):
+        return "52" + number[3:]
+    return number
+
+
 def blueprint(get_store, receipt, invalidate):
     bp = Blueprint("wa_expense", __name__)
 
@@ -161,7 +168,7 @@ def blueprint(get_store, receipt, invalidate):
                     if change.get("field") != "messages" or v.get("metadata", {}).get("phone_number_id") != phone:
                         continue
                     for m in v.get("messages", []):
-                        if m.get("from") == owner and m.get("id"):
+                        if _sender_key(m.get("from")) == _sender_key(owner) and m.get("id"):
                             store = get_store()
                             reply = process(store, owner, m, receipt)
                             if reply:

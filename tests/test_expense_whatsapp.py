@@ -71,3 +71,16 @@ class Pilot(unittest.TestCase):
         self.send("3", "interactive", {"button_reply": {"id": "discard:" + self.reply.call_args.args[0]["id"]}})
         with self.store.connection() as c:
             self.assertEqual(c.execute("SELECT COUNT(*) FROM operations_expenses").fetchone()[0], 0)
+
+    def test_mexican_inbound_formats_only_for_same_owner(self):
+        national = "5512345678"
+        for configured in ("52" + national, "521" + national):
+            with self.subTest(configured=configured), patch.dict(os.environ, HSC_WA_TEST_OWNER_NUMBER=configured):
+                self.reply.reset_mock()
+                for i, sender in enumerate(("5215512345679", "1" + national, national, "5211" + national)):
+                    self.send(configured + str(i), "text", {"body": "Gasto 10 prueba"}, owner=sender)
+                self.reply.assert_not_called()
+                for i, sender in enumerate(("52" + national, "521" + national)):
+                    self.send(configured + "ok" + str(i), "text", {"body": "Gasto 10 prueba"}, owner=sender)
+                self.assertEqual(self.reply.call_count, 2)
+                self.assertIn("id", self.reply.call_args.args[0])
