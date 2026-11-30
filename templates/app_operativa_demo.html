@@ -806,7 +806,7 @@
     if(appKind==='partner'||serverRole==='client'||(account.isOwner&&state.mode==='partner'))currentMode='partner';
     else currentMode='tech';
     const allowedRoots=currentMode==='partner'?['partner','partnerEquipment','equipment','partnerReports','partnerFaults','partnerDocuments','reportView']:['clients','client','equipment','report','reportView','agenda','profile','expenses','worklists','worklist','repairs','repair','repairEditor'];
-    if(currentMode!=='partner')allowedRoots.push(...clientHubViews);
+    if(currentMode!=='partner')allowedRoots.push('tools','pt',...clientHubViews);
     if(account.isOwner)allowedRoots.push('users','userPermissions','clientEditor','equipmentEditor','payments','payAccount');
     const requestedSection=entryParams.get('open');
     if(currentMode!=='partner'&&requestedSection==='expenses')state.view='expenses';
