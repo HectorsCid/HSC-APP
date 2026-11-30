@@ -8,8 +8,27 @@ import unittest
 from unittest.mock import Mock, patch
 
 from flask import Flask
-from expense_whatsapp import blueprint
+from expense_whatsapp import blueprint, deliver
 from operaciones_store import OperationsStore
+
+
+class OutboundMessage(unittest.TestCase):
+    @patch.dict(os.environ, HSC_WA_TEST_PHONE_ID="123", HSC_WA_TEST_TOKEN="fiction",
+                HSC_WA_TEST_OWNER_NUMBER="15550101234")
+    @patch("expense_whatsapp.requests.post")
+    def test_confirmation_payload_at_http_boundary(self, post):
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {"messages": [{"id": "mock-id"}]}
+        deliver({"text": "Prueba · $10.00 MXN", "id": "draft-1"})
+        post.assert_called_once()
+        self.assertEqual(post.call_args.kwargs["json"], {
+            "messaging_product": "whatsapp", "to": "15550101234", "type": "interactive",
+            "interactive": {"type": "button", "body": {"text": "Prueba · $10.00 MXN"},
+                            "action": {"buttons": [
+                                {"type": "reply", "reply": {"id": "save:draft-1", "title": "Guardar"}},
+                                {"type": "reply", "reply": {"id": "discard:draft-1", "title": "Descartar"}},
+                            ]}},
+        })
 
 
 class Pilot(unittest.TestCase):

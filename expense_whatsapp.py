@@ -119,7 +119,7 @@ def deliver(reply):
         return
     data = {"type": "text", "text": {"body": reply["text"]}}
     if reply.get("id"):
-        data = {"type": "interactive", "interactive": {"type": "button", "body": data["text"],
+        data = {"type": "interactive", "interactive": {"type": "button", "body": {"text": reply["text"]},
                 "action": {"buttons": [{"type": "reply", "reply": {"id": k + ":" + reply["id"], "title": t}}
                                        for k, t in (("save", "Guardar"), ("discard", "Descartar"))]}}}
     r = requests.post("https://graph.facebook.com/v25.0/" + os.environ["HSC_WA_TEST_PHONE_ID"] + "/messages",
