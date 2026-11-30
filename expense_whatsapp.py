@@ -153,9 +153,11 @@ def deliver(reply):
         error = payload.get("error")
         code = error.get("code") if isinstance(error, dict) else None
         sub = error.get("error_subcode") if isinstance(error, dict) else None
-        logging.getLogger(__name__).warning("WA_EXPENSE_SEND http=%d code=%s subcode=%s",
-            r.status_code, code if type(code) is int else "-", sub if type(sub) is int else "-")
-        raise RuntimeError("Respuesta sin confirmación")
+        reason = "http_error" if not 200 <= r.status_code < 300 else "missing_message_id"
+        diagnostic = (f"WA_EXPENSE_SEND reason={reason} http={r.status_code:d} "
+                      f"code={code if type(code) is int else '-'} subcode={sub if type(sub) is int else '-'}")
+        logging.getLogger(__name__).warning("%s", diagnostic)
+        raise RuntimeError(diagnostic)
 
 
 def owner_probe_once(store, logger):

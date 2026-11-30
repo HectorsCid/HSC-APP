@@ -32,6 +32,23 @@ class OutboundMessage(unittest.TestCase):
         })
 
 
+    @patch.dict(os.environ, HSC_WA_TEST_PHONE_ID="123", HSC_WA_TEST_TOKEN="fiction",
+                HSC_WA_TEST_OWNER_NUMBER="15550101234")
+    @patch("expense_whatsapp.requests.post")
+    def test_http_exception_contains_only_safe_diagnostics(self, post):
+        for status, payload, expected in [
+                (400, {"error": {"code": 100, "error_subcode": 42, "message": "private"}},
+                 "reason=http_error http=400 code=100 subcode=42"),
+                (403, {"error": {"code": "private", "error_subcode": False}},
+                 "reason=http_error http=403 code=- subcode=-"),
+                (200, {"messages": [{}]}, "reason=missing_message_id http=200 code=- subcode=-")]:
+            with self.subTest(status=status):
+                post.return_value.status_code = status
+                post.return_value.json.return_value = payload
+                with self.assertLogs("expense_whatsapp"), self.assertRaises(RuntimeError) as caught:
+                    deliver({"text": "private"})
+                self.assertEqual(str(caught.exception), "WA_EXPENSE_SEND " + expected)
+
     @patch.dict(os.environ, HSC_WA_TEST_PHONE_ID="123", HSC_WA_TEST_TOKEN=" ",
                 HSC_WA_TEST_OWNER_NUMBER="15550101234")
     @patch("expense_whatsapp.requests.post")
