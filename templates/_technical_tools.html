@@ -7,11 +7,17 @@
 .pt-box label{display:grid;gap:6px}.pt-output{padding:16px;border-radius:14px;background:var(--deep);margin-top:16px;border-left:4px solid var(--brand)}
 .pt-output output{display:block;font-size:2rem;font-weight:700}
 body:has(.view.active[data-view="pt"]) [data-nav="tools"]{color:var(--brand-2)}
+.pt-box{max-width:640px;margin:auto}.pt-box [hidden]{display:none}
+.pt-readings{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.pt-readings label{min-width:0;padding:10px;border:1px solid var(--line);border-top:3px solid #36a9c8;border-radius:12px;background:var(--deep);font-size:.86rem}
+.pt-readings label+label{border-top-color:#e99754}.pt-readings input{box-sizing:border-box;width:100%;min-width:0;font:700 clamp(1.3rem,6vw,2.35rem)/1.2 system-ui;font-variant-numeric:tabular-nums}
+.pt-chart{padding:12px;border-radius:14px;background:#122338;color:#ecf6ff}.pt-chart svg{width:100%;display:block}.pt-chart input{width:100%;min-height:42px;margin:0;accent-color:#51cbe1;padding:0}.pt-axis{display:flex;justify-content:space-between;font-size:.8rem}
+.pt-location{margin:14px 0}.pt-location summary{cursor:pointer;padding:10px 0;color:var(--brand-2)}.pt-location label{margin:8px 0}
 </style>
 <section class="view" data-view="tools">
  <label class="field">Buscar herramienta<input id="toolSearch" type="search" placeholder="Presión, refrigerante, manuales…"></label>
  <div class="tool-grid">
-  <button id="ptOpen" type="button" data-keywords="refrigerante manómetro r-22 r-134a"><b aria-hidden="true">◴</b>Presión y temperatura</button>
+  <button id="ptOpen" type="button" data-keywords="refrigerante manómetro r-22 r-134a r-410a"><b aria-hidden="true">◴</b>Presión y temperatura</button>
   <button type="button" disabled><b aria-hidden="true">ϟ</b>Eléctrico<small>Próximamente</small></button>
   <button type="button" disabled><b aria-hidden="true">⚙</b>Mecánico<small>Próximamente</small></button>
   <button type="button" disabled><b aria-hidden="true">▤</b>Manuales<small>Próximamente</small></button>
@@ -19,27 +25,94 @@ body:has(.view.active[data-view="pt"]) [data-nav="tools"]{color:var(--brand-2)}
 </section>
 <section class="view" data-view="pt">
  <div class="pt-box">
-  <label>Refrigerante<select id="ptGas"><option>R-134a</option><option>R-22</option></select></label>
-  <div class="pt-modes"><button type="button" class="primary" id="ptP" aria-pressed="true">Presión → Temp.</button><button type="button" class="secondary" id="ptT" aria-pressed="false">Temp. → Presión</button></div>
-  <label><span id="ptLabel">Presión manométrica (psig)</span><input id="ptValue" inputmode="decimal" value="27.8" autocomplete="off"></label>
-  <div class="pt-output" aria-live="polite"><span id="ptTitle">Temperatura de saturación</span><output id="ptAnswer"></output></div>
-  <p id="ptRange" class="muted"></p><small>Referencia: nivel del mar (1 atm). Valores interpolados de la <a href="https://forane.arkema.com/en/resources/forane-pt-app/" target="_blank" rel="noopener">tabla Forane de Arkema</a>.</small>
+  <details id="ptPicker" class="pt-location"><summary>Refrigerante · <strong id="ptGasName">R-134a</strong></summary>
+   <label>Buscar refrigerante<input type="search" id="ptGasSearch" placeholder="Ej. 410"></label>
+   <label>Más usados primero<select id="ptGas" size="3" aria-label="Seleccionar refrigerante"><option>R-134a</option><option>R-22</option><option>R-410A</option></select></label>
+   <small id="ptNoGas" hidden>Sin coincidencias.</small>
+  </details>
+  <label id="ptPhaseLabel" hidden>Referencia de saturación<select id="ptPhase"><option value="vapor">Rocío · vapor</option><option value="liquid">Burbuja · líquido</option></select></label>
+  <div class="pt-readings">
+   <label>Presión · psig<input id="ptPressure" inputmode="decimal" autocomplete="off" placeholder="—"></label>
+   <label>Saturación · °C<input id="ptTemp" inputmode="decimal" autocomplete="off" value="0" placeholder="—"></label>
+  </div>
+  <div class="pt-chart"><strong>Curva de saturación</strong> <small id="ptChartBounds"></small>
+   <svg viewBox="0 0 320 120" role="img" aria-label="Presión en función de la temperatura; el punto indica la lectura actual">
+    <path d="M8 10V110H312 M8 60H312 M160 10V110" fill="none" stroke="#426078" stroke-dasharray="3 5"/>
+    <polyline id="ptCurve" fill="none" stroke="#57d2e6" stroke-width="3"/>
+    <path id="ptGuide" fill="none" stroke="#f8b474" stroke-dasharray="4 3"/>
+    <circle id="ptDot" r="5" fill="#ffc387" stroke="#142337" stroke-width="2"/>
+   </svg>
+   <input type="range" id="ptSlider" min="-23.3" max="65.5" step="0.1" aria-label="Explorar temperatura de saturación en grados Celsius">
+   <div class="pt-axis"><span>−23.3 °C</span><span>Desliza para explorar</span><span>65.5 °C</span></div>
+  </div>
+  <p id="ptRange" role="status" class="muted"></p>
+  <details class="pt-location" id="ptLocation"><summary><span id="ptSite"></span> · Cambiar</summary>
+   <label>Ubicación<select id="ptPreset"><option value="qro">Querétaro (aprox.)</option><option value="sea">Nivel del mar</option><option value="manual">Altitud manual</option></select></label>
+   <label id="ptMetersLabel" hidden>Altitud en metros (−500 a 6,000)<input id="ptMeters" type="number" min="-500" max="6000" step="1"></label>
+   <button type="button" class="secondary" id="ptSave">Aplicar ubicación</button>
+  </details>
+  <small>Presión atmosférica estimada, sin GPS. Saturación interpolada de las <a href="https://forane.arkema.com/en/resources/forane-pt-app/" target="_blank" rel="noopener">tablas Forane de Arkema</a>.</small>
  </div>
 </section>
-<script src="{{ url_for('static',filename='technical_pt.js') }}"></script>
+<script src="{{ url_for('static',filename='technical_pt.js',v=2) }}"></script>
 <script>
 (()=>{
  const el=id=>document.getElementById(id),fmt=n=>Number(n.toFixed(1)).toLocaleString('es-MX'), norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  el('toolSearch').oninput=e=>{let count=0;document.querySelectorAll('.tool-grid button').forEach(b=>{b.hidden=!norm(b.textContent+' '+(b.dataset.keywords||'')).includes(norm(e.target.value.trim()));if(!b.hidden)count++});el('toolEmpty').hidden=!!count};
- let reverse=false;
- function result(){const raw=el('ptValue').value.trim().replace(',','.');return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)?HscPT.convert(el('ptGas').value,reverse,Number(raw)):null}
- function draw(){const r=result(),unit=reverse?'°C':'psig',bounds=HscPT.limits(el('ptGas').value,reverse);
-   el('ptLabel').textContent=reverse?'Temperatura de saturación (°C)':'Presión manométrica (psig)';
-   el('ptTitle').textContent=reverse?'Presión manométrica':'Temperatura de saturación';
-   el('ptAnswer').textContent=r===null?'—':fmt(r)+(reverse?' psig':' °C');
-   el('ptRange').textContent=(r===null&&el('ptValue').value?'Introduce un valor dentro del rango: ':'Rango de consulta: ')+fmt(Math.ceil(bounds[0]*10)/10)+' a '+fmt(Math.floor(bounds[1]*10)/10)+' '+unit;
-   [el('ptP'),el('ptT')].forEach((b,i)=>{const on=Boolean(i)===reverse;b.className=on?'primary':'secondary';b.setAttribute('aria-pressed',String(on))})}
- function mode(next){if(next===reverse)return;const r=result();reverse=next;el('ptValue').value=r===null?'':String(Number(r.toFixed(4)));draw()}
- el('ptP').onclick=()=>mode(false);el('ptT').onclick=()=>mode(true);el('ptValue').oninput=draw;el('ptGas').onchange=draw;draw();
+ const pressure=el('ptPressure'),temp=el('ptTemp'),slider=el('ptSlider');
+ const key='hsc.pt.location.v1',valid=m=>Number.isInteger(m)&&m>=-500&&m<=6000;
+ let site='qro',meters=1820,fromTemp=true;
+ try{const saved=JSON.parse(localStorage.getItem(key));if(saved&&['qro','sea','manual'].includes(saved.site)&&valid(saved.meters)){
+   site=saved.site;meters=site==='qro'?1820:site==='sea'?0:saved.meters}}catch{}
+ function locationLabel(){
+   el('ptSite').textContent=({qro:'Querétaro ≈',sea:'Nivel del mar ·',manual:'Altitud manual ·'})[site]+' '+fmt(meters)+' m';
+   el('ptPreset').value=site;el('ptMeters').value=meters;el('ptMetersLabel').hidden=site!=='manual';
+ }
+ el('ptPreset').onchange=()=>el('ptMetersLabel').hidden=el('ptPreset').value!=='manual';
+ el('ptSave').onclick=()=>{
+   const choice=el('ptPreset').value,field=el('ptMeters'),m=choice==='manual'?field.valueAsNumber:choice==='sea'?0:1820;
+   if(!valid(m)){field.required=true;field.reportValidity();return}
+   site=choice;meters=m;locationLabel();draw();el('ptLocation').open=false;
+   try{localStorage.setItem(key,JSON.stringify({site,meters}))}catch{el('ptRange').textContent+=' Ubicación aplicada solo para esta sesión.'}
+ };
+ const gasList=['R-134a','R-22','R-410A'];let chosen=gasList[0],usage={};
+ try{usage=JSON.parse(localStorage.getItem('hsc.pt.gases.v1'))||{}}catch{}
+ function filterGas(){
+   const q=el('ptGasSearch').value.toLowerCase().replace(/[-\s]/g,'');
+   const matches=gasList.filter(g=>g.toLowerCase().replace('-','').includes(q)).sort((a,b)=>(Number(usage[b])||0)-(Number(usage[a])||0));
+   el('ptGas').replaceChildren(...matches.map(g=>new Option(g,g,false,g===chosen)));
+   if(!matches.includes(chosen))el('ptGas').selectedIndex=-1;
+   el('ptNoGas').hidden=!!matches.length;
+ }
+ el('ptGasSearch').oninput=filterGas;
+ el('ptPicker').ontoggle=()=>{if(el('ptPicker').open){el('ptGasSearch').value='';filterGas()}};
+ function draw(){
+   const blend=chosen==='R-410A';el('ptPhaseLabel').hidden=!blend;
+   const gas=chosen+(blend?':'+el('ptPhase').value:'');
+   const [p0,p1]=HscPT.limits(gas,false,meters),[t0,t1]=HscPT.limits(gas,true);
+   el('ptChartBounds').textContent=' · '+fmt(p0)+'–'+fmt(p1)+' psig';
+   const x=t=>8+304*(t-t0)/(t1-t0),y=p=>110-100*(p-p0)/(p1-p0);
+   const points=Array.from({length:81},(_,i)=>{const t=(-42+2*i)*5/9;return x(t)+','+y(HscPT.convert(gas,true,t,meters))});
+   el('ptCurve').setAttribute('points',points.join(' '));
+   const input=fromTemp?temp:pressure,other=fromTemp?pressure:temp,raw=input.value.trim().replace(',','.');
+   const value=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)?Number(raw):NaN;
+   const result=HscPT.convert(gas,fromTemp,value,meters);
+   other.value=result===null?'':result.toFixed(1);
+   for(const id of ['ptGuide','ptDot'])el(id).style.display=result===null?'none':'';
+   if(result!==null){
+     const t=fromTemp?value:result,p=fromTemp?result:value;
+     slider.value=t;el('ptDot').setAttribute('cx',x(t));el('ptDot').setAttribute('cy',y(p));
+     el('ptGuide').setAttribute('d','M8 '+y(p)+'H'+x(t)+'V110');
+   }
+   const [lo,hi]=fromTemp?[t0,t1]:[p0,p1];
+   el('ptRange').textContent=result===null?'Introduce de '+fmt(Math.ceil(lo*10)/10)+' a '+fmt(Math.floor(hi*10)/10)+(fromTemp?' °C.':' psig.'):'Toca cualquiera de las dos lecturas para editarla.';
+ }
+ pressure.oninput=()=>{fromTemp=false;draw()};temp.oninput=()=>{fromTemp=true;draw()};
+ slider.oninput=()=>{temp.value=slider.value;fromTemp=true;draw()};
+ el('ptGas').onchange=()=>{if(!gasList.includes(el('ptGas').value))return;
+   chosen=el('ptGas').value;el('ptGasName').textContent=chosen;usage[chosen]=(Number(usage[chosen])||0)+1;
+   try{localStorage.setItem('hsc.pt.gases.v1',JSON.stringify(usage))}catch{}
+   el('ptPicker').open=false;draw()};
+ el('ptPhase').onchange=draw;locationLabel();draw();
 })();
 </script>
