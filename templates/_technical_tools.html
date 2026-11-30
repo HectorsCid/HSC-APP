@@ -27,7 +27,9 @@ body:has(.view.active[data-view="pt"]) [data-nav="tools"]{color:var(--brand-2)}
 #ptPicker{box-sizing:border-box;width:min(94vw,440px);max-height:80dvh;padding:16px;border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--text)}
 #ptPicker::backdrop{background:#07101fc9}#ptPicker header,.pt-gas-row{display:flex;align-items:center;gap:8px}#ptPicker header{justify-content:space-between;margin-bottom:12px}#ptClose{padding:0 12px}
 #ptGasRows{overflow:auto;max-height:48dvh;margin-top:10px}.pt-gas-row{margin:5px 0}.pt-gas-row button:first-child{flex:1;text-align:left;padding:6px 12px}.pt-gas-row button:last-child{width:46px;font-size:1.3rem}.pt-gas-row [aria-pressed=true]{color:var(--brand-2);border-color:var(--brand)}#ptGasRows h3{font-size:.85rem;color:var(--muted);margin:14px 0 5px}
-@media(max-width:550px){#ptPicker{margin:auto auto 0;width:100%;max-width:100%;border-radius:20px 20px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom))}}
+@media(max-width:550px){
+  #ptPicker{margin:auto auto 0;width:100%;max-width:100%;border-radius:20px 20px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+}
 </style>
 <section class="view" data-view="tools">
  <label class="field">Buscar herramienta<input id="toolSearch" type="search" placeholder="Presión, refrigerante, manuales…"></label>
