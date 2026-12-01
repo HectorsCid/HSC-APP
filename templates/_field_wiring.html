@@ -1,0 +1,29 @@
+<style>
+.tc-tile.field-freeze,.tc-tile.field-cool{color:white;border-color:#418cb8;background:linear-gradient(115deg,#193955,#245e85)}
+.tc-tile.field-cool{background:linear-gradient(115deg,#243753,#465680);border-color:#747fb6}
+.field-freeze small,.field-cool small,.vr-brand small{font-size:.7rem;letter-spacing:.11em}
+.wire-figure{display:grid;width:100%;background:white;color:#163b52;border:1px solid #aec6cf;border-radius:14px;padding:10px;margin-top:.75rem;gap:.4rem;text-align:center}
+.wire-figure img{display:block;width:100%;height:auto;max-height:240px;object-fit:contain}.wire-figure span{font-size:.85rem;font-weight:700}
+.wire-warning{border-inline-start:3px solid #c58b34;padding-inline-start:.7rem}.wire-info{margin:1rem 0}.wire-info dt{font-weight:750}.wire-info dd{margin:.15rem 0 .65rem}
+#wireLight{box-sizing:border-box;width:min(96vw,1000px);max-width:96vw;max-height:94dvh;padding:.8rem;border:1px solid #718491;border-radius:16px;background:#fff;color:#102b40}
+#wireLight::backdrop{background:#081324cf}.wire-bar{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}.wire-bar strong{flex:1}.wire-bar button{min-height:44px;color:#103950;background:#e1eff5;border:0;border-radius:10px;padding:.4rem .7rem}
+.wire-pan{overflow:auto;max-height:72dvh;margin-top:.7rem}.wire-pan img{width:100%;display:block;max-width:none}.wire-pan.zoom img{width:max(180%,820px)}
+</style>
+{% set diagrams=[
+('power','TC-900E Power','04','Usa el dibujo de 115 o de 230 V según la placa: la conexión de alimentación cambia.','S1 mide ambiente y S2 evaporador. No confundas sus entradas con las de alimentación.','Identifica compresor, ventilación y deshielo por sus símbolos.','https://fullgauge.com/es/public/uploads/files/products/tc900e-power-02t-14446---esp.pdf'),
+('hp','TC-900E 2HP','05','El fabricante muestra un esquema 115/230 V. Respeta la tensión nominal de tu unidad; el dibujo no identifica qué tensión admite tu ejemplar.','S1 va en el ambiente y S2 en el evaporador.','Las salidas COMP, FANS y DEFR corresponden a compresor, ventiladores y deshielo.','https://fullgauge.com/es/public/uploads/files/products/manual-de-produto-114-55.pdf'),
+('mt512','MT-512E 2HP','13','Elige la figura I para 115 V o la II para 230 V. No corresponde al MT-512EL de baja tensión.','Identifica el par del sensor de temperatura en el bloque de sensores.','Un relé gobierna la carga; el deshielo natural se realiza por paro del compresor.','https://fullgauge-strapi-prod-media-f340da7.s3.sa-east-1.amazonaws.com/60_v5_ES_81d1418705.pdf'),
+('mt514','MT-514E','03','Elige el esquema de 115 o de 230 V según la placa. Distingue POWER SUPPLY de la alimentación de la carga.','SENSOR es la sonda; D1 es una entrada digital, no una salida.','Identifica los contactos comunes y las salidas. La función de OUT2 depende de la programación.','https://fullgauge-strapi-prod-media-f340da7.s3.sa-east-1.amazonaws.com/69_v5_ES_369448a223.pdf')] %}
+<section class="view" data-view="fieldWiring"><article class="pt-box"><small>ELÉCTRICO · FULL GAUGE</small><h2>Diagramas de conexión</h2>
+<label>Modelo y versión de la placa<select id="wireModel"><option value="">Selecciona tu control</option>{% for id,name,rev,a,b,c,url in diagrams %}<option value="{{ id }}">{{ name }} · v{{ rev }}</option>{% endfor %}</select></label>
+<p class="wire-warning">Antes de cablear, desenergiza y verifica ausencia de tensión. Si no coincide la etiqueta, no uses este esquema.</p>
+{% for id,name,rev,a,b,c,url in diagrams %}<div data-wire="{{ id }}" hidden><button type="button" class="wire-figure" data-caption="{{ name }} · v{{ rev }}"><img loading="lazy" src="/static/wiring-{{ id }}.png" alt="Esquema oficial de conexión {{ name }} versión {{ rev }}"><span>⤢ Ampliar diagrama</span></button>
+<dl class="wire-info"><dt>Alimentación</dt><dd>{{ a }}</dd><dt>Sondas y entradas</dt><dd>{{ b }}</dd><dt>Salidas</dt><dd>{{ c }}</dd></dl><a href="{{ url }}" target="_blank" rel="noopener">Ver esquema en el manual oficial ↗</a></div>{% endfor %}</article></section>
+<dialog id="wireLight" aria-labelledby="wireTitle"><div class="wire-bar"><strong id="wireTitle"></strong><button id="wireZoom" type="button" aria-pressed="false">Acercar</button><button id="wireClose" type="button">Cerrar</button></div><div class="wire-pan"><img alt="Esquema ampliado"></div></dialog>
+<script>
+(()=>{const select=document.getElementById('wireModel'),dlg=document.getElementById('wireLight'),pan=dlg.querySelector('.wire-pan'),zoom=document.getElementById('wireZoom');
+function update(){document.querySelectorAll('[data-wire]').forEach(node=>node.hidden=node.dataset.wire!==select.value)}select.onchange=update;update();
+function magnify(on){pan.classList.toggle('zoom',on);zoom.setAttribute('aria-pressed',String(on));zoom.textContent=on?'Ver completo':'Acercar'}
+document.querySelectorAll('.wire-figure').forEach(b=>b.onclick=()=>{document.getElementById('wireTitle').textContent=b.dataset.caption;pan.firstElementChild.src=b.querySelector('img').src;magnify(false);dlg.showModal();pan.scrollTo(0,0)});
+zoom.onclick=()=>magnify(!pan.classList.contains('zoom'));document.getElementById('wireClose').onclick=()=>dlg.close()})();
+</script>

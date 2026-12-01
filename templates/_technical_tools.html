@@ -48,34 +48,12 @@ html[data-theme="light"] .pt-box{--pt-ink:#075378;--pt-tint:#d9f2ff;--pt-warm:#8
  <label class="field">Buscar herramienta<input id="toolSearch" type="search" placeholder="Presión, refrigerante, manuales…"></label>
  <div class="tool-grid">
   <button id="ptOpen" type="button" data-keywords="refrigerante manómetro r-22 r-134a r-410a"><b aria-hidden="true">◴</b>Presión y temperatura</button>
-  <button type="button" id="electricGuideOpen" data-keywords="control congelación Full Gauge TC900E deshielo"><b aria-hidden="true">ϟ</b>Eléctrico<small>Control de congelación · TC-900E</small></button>
+  <button type="button" id="electricGuideOpen" data-keywords="diagramas bornes conexión sondas alimentación Full Gauge TC900E MT512E MT514E"><b aria-hidden="true">ϟ</b>Eléctrico<small>Diagramas de conexión · Full Gauge</small></button>
   <button type="button" disabled><b aria-hidden="true">⚙</b>Mecánico<small>Próximamente</small></button>
   <button type="button" id="manualGuideOpen" data-keywords="Daikin VRV VRF Travers RXYQ errores códigos control congelación refrigeración Full Gauge TC900E MT512E MT514E MT-512E MT-514E deshielo"><b aria-hidden="true">▤</b>Manuales<small>Full Gauge y sistemas VRV Daikin</small></button>
  </div><p id="toolEmpty" hidden>Sin coincidencias.</p>
 </section>
 {% include '_tc900_catalog.html' %}
-<section class="view" data-view="tcGuide">
- <article class="pt-box">
-  <small>GUÍA DE CAMPO · FULL GAUGE</small><h2>TC-900E · Congelación</h2>
-  <label>¿Qué versión tienes?<select id="tcVersion"><option value="">No la tengo confirmada</option><option value="power">Power · versión 04</option><option value="hp">2HP · versión 05</option></select></label>
-  <p class="muted">Compara la designación y la versión del control. Las funciones no tienen el mismo número en todos los TC-900E.</p>
-  <details class="pt-more"><summary>Cambiar la temperatura objetivo</summary><p>En las dos versiones documentadas, mantén SET durante 2 segundos. En SP ajusta la temperatura normal con las flechas y confirma con SET. Después aparece SP-E: es el objetivo económico. Si no necesitas cambiarlo, conserva su valor y confirma con SET.</p></details>
-  <details class="pt-more"><summary>Iniciar o detener un deshielo</summary><p>Desde el menú rápido, busca dEFr y confirma con SET. Comprueba si aparece ON (iniciado) u OFF (detenido): la misma opción sirve para ambas acciones.</p></details>
-  <details class="pt-more" open><summary>Consultar tiempos y fin del deshielo</summary>
-   <p data-tc="">Selecciona arriba tu versión para ver sus códigos. El intervalo entre ciclos no es lo mismo que la duración máxima de un deshielo.</p>
-   <p data-tc="power" hidden><b>Power v04</b><br>F03 · Intervalo de refrigeración entre deshielos.<br>F25 · Inicio por tiempo o temperatura.<br>F23 · Duración máxima.<br>F28 · Temperatura del evaporador para terminar.</p>
-   <p data-tc="hp" hidden><b>2HP v05</b><br>F08 · Intervalo de refrigeración entre deshielos.<br>F39 · Inicio por tiempo o temperatura.<br>F14 · Duración máxima.<br>F13 · Temperatura del evaporador para terminar.</p>
-  </details>
-  <h3>Preguntas frecuentes</h3>
-  <details class="pt-more"><summary>¿Por qué no arranca el ventilador al terminar?</summary><p>El ciclo puede estar en goteo o esperando que se enfríe el evaporador. Identifica la etapa antes de concluir que falló el ventilador.</p></details>
-  <details class="pt-more"><summary>¿Es falla de sensor o alarma de temperatura?</summary><p>Anota el código antes de borrarlo. Una alarma de temperatura alta no equivale a un sensor desconectado. S1 corresponde al ambiente y S2 al evaporador: consulta la sección de señalización del manual de tu versión.</p></details>
-  <details class="pt-more"><summary>Identificación, conexiones y manual oficial</summary><p>Verifica la alimentación y el esquema de la etiqueta del equipo antes de identificar bornes. Si dice otra versión, usa su propio manual.</p>
-   <p><a href="https://fullgauge.com/es/public/uploads/files/products/tc900e-power-02t-14446---esp.pdf" target="_blank" rel="noopener">Power v04 · Manual en español</a></p>
-   <p><a href="https://fullgauge.com/es/public/uploads/files/products/manual-de-produto-114-55.pdf" target="_blank" rel="noopener">2HP v05 · Manual en español</a></p>
-   <p><a href="https://www.fullgauge.com/es/manuales/" target="_blank" rel="noopener">Buscar otra versión en Full Gauge</a></p>
-  </details>
- </article>
-</section>
 <section class="view" data-view="pt">
  <div class="pt-box">
   <div class="pt-console"><div class="pt-ruler"><div class="pt-units"><span>psig</span><span>°C</span></div>
@@ -122,7 +100,6 @@ html[data-theme="light"] .pt-box{--pt-ink:#075378;--pt-tint:#d9f2ff;--pt-warm:#8
 (()=>{
  const el=id=>document.getElementById(id),fmt=n=>Number(n.toFixed(1)).toLocaleString('es-MX'), norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  el('toolSearch').oninput=e=>{let count=0;document.querySelectorAll('.tool-grid button').forEach(b=>{b.hidden=!norm(b.textContent+' '+(b.dataset.keywords||'')).includes(norm(e.target.value.trim()));if(!b.hidden)count++});el('toolEmpty').hidden=!!count};
- el('tcVersion').onchange=e=>document.querySelectorAll('[data-tc]').forEach(p=>p.hidden=p.dataset.tc!==e.target.value);
  const pressure=el('ptPressure'),temp=el('ptTemp'),slider=el('ptSlider');
  const key='hsc.pt.location.v1',valid=m=>Number.isInteger(m)&&m>=-500&&m<=6000;
  let site='qro',meters=1820,fromTemp=true;
