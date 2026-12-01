@@ -5,12 +5,13 @@ const profiles=[
  [cabinet,'Frigobar','Gabinete compacto. Anota temperatura interior y ambiente con la puerta cerrada.','134a 600a'],
  [cabinet,'Enfriador de botellas','El ventilador distribuye el aire entre las bebidas. Anota carga de producto y temperatura de retorno.','134a 290'],
  [cabinet,'Congelador vertical · ventilación forzada','Compara con puertas cerradas y fuera del deshielo. El número de puertas no determina la presión.','134a 404A 290',['1 puerta','2 puertas','3 puertas']],
- [cabinet,'Cámara de congelación','Anota temperatura de cámara, ambiente exterior y tiempo transcurrido desde el deshielo.','404A'],
+ [cabinet,'Cámara de refrigeración o congelación','Elige la aplicación. Compara con la cámara estable y fuera del deshielo.','404A',['Congelación','Refrigeración']],
  ['Climatización','Minisplit','Registra modo, temperatura interior y exterior. En inverter también influye la velocidad del compresor. Identifica los puertos según el modo.','22 410A 32',['Convencional','Inverter'],['Enfriamiento','Calefacción']],
  [industrial,'Fábrica de hielo','La presión cambia durante el ciclo. Anota minuto del ciclo, temperatura del agua de entrada y del ambiente.','404A 290',null,['Congelación','Cosecha']],
- [industrial,'Fábrica de helado','Distingue el cilindro de congelación de la tolva. Anota temperatura de mezcla y etapa antes de comparar.','290 452A',['Helado suave','Por lote'],['Congelación','Conservación']],
+ [industrial,'Fábrica de helado','Distingue el cilindro de congelación de la tolva. Anota temperatura de mezcla y etapa antes de comparar.','290 404A 452A',['Helado suave','Por lote'],['Congelación','Conservación']],
  [industrial,'Enfriador de tablero','Enfría el interior de un gabinete eléctrico. Registra por separado la temperatura del tablero y la del aire exterior.','134a 513A'],
- [industrial,'Secadora de aire comprimido','Secadora frigorífica: enfría el aire para separar condensado. La presión de la red y el punto de rocío del aire no son presiones ni temperaturas de saturación del refrigerante.','134a 407C 513A']
+ [industrial,'Secadora de aire comprimido','Secadora frigorífica: enfría el aire para separar condensado. La presión de la red y el punto de rocío del aire no son presiones ni temperaturas de saturación del refrigerante.','134a 407C 513A'],
+ [cabinet,'Refrigerador doméstico','Refrigerador de casa. Confirma el refrigerante de placa y compara fuera del deshielo, con el equipo estable.','134a 600a']
 ];
 const refs={
  '5:404A':['Hoshizaki · manual, pág. 76','https://secure.hoshizakiamerica.com/docs/manuals/KM_KMH_S_H(3)_(73208)_serv.pdf#page=76'],
@@ -22,45 +23,72 @@ const refs={
  '8:513A':['KAESER · Kryosec','https://us.kaeser.com/products-and-solutions/compressed-air-treatment/dryers/refrigerated-dryers/kryosec-compressed-air-refrigeration-dryers/']
 };
 for(const g of ['134a','407C'])refs['8:'+g]=['Ingersoll Rand · Serie V','https://www.ingersollrand.com/en-us/products/air-compressors/air-compressor-dryers-and-filters/v-series-high-inlet-temperature/'];
-function gases(i,kind){return i===6?[kind==='Por lote'?'452A':'290']:profiles[i][3].split(' ')}
+const stable='Operación estable',cold='Congelación',cool='Enfriamiento';
+const perlick='https://manuals.plus/m/b150cf4ea72f2e94476fd0ed0d7af49b81d11b8e0e6d7a38e612bd54e2787ead.pdf#page=24';
+const lg='https://www.lg.com/us/support/products/documents/MFL67647124-English.pdf#page=2';
+const records=[
+ [0,'134a',stable,'Perlick HP24RS · versión R-134a','15','110','Ambiente 21 °C. Bajo cubierta, una zona de media temperatura; tabla 7-1.',perlick],
+ [1,'134a',stable,'Perlick BBS60 · Back Bar','15–20','120–180','En marcha, tras estabilizar 10 min. Tabla 6-1; varía con el ambiente y punto del ciclo.','https://www.webstaurantstore.com/documents/pdf/perlick-back-bar-service-manual.pdf#page=18'],
+ [2,'134a',stable,'Perlick HP24FS · bajo cubierta, una puerta','4 inHg vacío','105','Ambiente 21 °C. Baja expresada en pulgadas de mercurio de vacío, no en psig positivos. Tabla 7-1.',perlick,'1 puerta'],
+ [4,'22',cool,'LG · guía MFL67647124','56.8–71.3',null,'Exterior 35 °C; válvula de gas, después de 15–20 min en frío. Solo unidades cubiertas por esta guía.',lg],
+ [4,'410A',cool,'LG · guía MFL67647124','120–135',null,'Exterior 35 °C; válvula de gas, después de 15–20 min en frío. Solo unidades cubiertas por esta guía.',lg],
+ [4,'32',cool,'LG · guía MFL05739501','120–135',null,'Exterior 35 °C; válvula de gas, después de 10–15 min en frío. Solo unidades cubiertas por esta guía.','https://media.us.lg.com/m/6507be1a22f4b08c/original/IM_Air-Conditioner-MFL05739501-Installation-Manual_10_24-pdf.pdf#page=36'],
+ [5,'404A',cold,'Hoshizaki KM-1601SWH','43','241','Congelación; ambiente 21 °C, agua de entrada 10 °C. Condensador por agua.',refs['5:404A'][1]],
+ [5,'290',cold,'Hoshizaki F-330BAK · hielo en escamas','26','165','Producción continua por sinfín; ambiente 21 °C y agua de entrada 10 °C.','https://secure.hoshizakiamerica.com/docs/manuals/F-330BAK(-C)_serv.pdf#page=69'],
+ [6,'404A',cold,'Icetro ISI-271 · helado suave','21','300–330','Modo automático, mezcla en cilindro y presión estable; producto entre −8.8 y −7.7 °C. Alta a 27 °C de ambiente, condensador por aire.','https://middleby-cdn.com/installations_instructions/Icetro_ISI-271THSN_SoftServe_ServiceManual_1.pdf#page=9','Helado suave'],
+ [8,'134a',stable,'Quincy QRHT 25','30.4–33.3',null,'Valor nominal a 20 °C; evaporación 1–2 °C. Presión del refrigerante, no de la línea de aire.','https://media.aircompressorstore.com/wp-content/uploads/2023/02/21152421/QRHT-25-instruction-manual-new.pdf#page=12']
+];
+function gases(i,kind){return i===6?(kind==='Por lote'?['452A']:['290','404A']):profiles[i][3].split(' ')}
+function reference(i,g,stage,kind){return records.find(r=>r[0]===i&&r[1]===g&&r[2]===stage&&(!r[8]||r[8]===kind))}
+function fieldLow(i,g,stage,kind){
+ if(i===5&&g==='404A'&&stage==='Inicio de congelación · Manitowoc')return 60;
+ if(i===4&&stage===cool)return {'22':65,'410A':120,'32':120}[g];
+ if(stage!==stable)return;
+ if(i===3&&g==='404A')return {'Congelación':25,'Refrigeración':40}[kind];
+ if(i===2&&g==='404A')return 30;
+ if(i===2&&g==='134a')return '17–23';
+ if(i===9&&g==='134a')return 5;
+ if(i===7&&g==='134a')return 30;
+}
 function mountPtProfiles(api){
  const el=id=>document.getElementById(id),v=id=>el(id).value,txt=(id,s)=>el(id).textContent=s;
  const options=(id,opts)=>el(id).replaceChildren(...opts.map(([val,label])=>new Option(label,val)));
- let i=0,ctx={},assets=[];
+ let i=0;
  function mode(eq){el('ptRulePane').hidden=eq;el('ptEquipmentPane').hidden=!eq;
  for(const [id,on] of [['ptModeEquip',eq],['ptModeRule',!eq]]){el(id).className=on?'primary':'secondary';el(id).setAttribute('aria-pressed',String(on))}
- if(eq&&!el('ptProfile').hidden){loadAssets();update()}}
- function loadAssets(){ctx={};document.dispatchEvent(new CustomEvent('hsc-pt-equipment',{detail:ctx}));assets=ctx.assets||[];
- const prior=v('peAsset');options('peAsset',[['','Elige el equipo físico'],...assets.map((a,n)=>[String(n),a.name])]);if(assets[prior])el('peAsset').value=prior}
- function clear(){for(const id of ['peLow','peHigh','peNote'])el(id).value='';txt('peStatus','')}
- function configureGas(){options('peGas',[['','Selecciona según la placa'],...gases(i,v('peKind')).map(g=>[g,'R-'+g]),['other','Mi gas no aparece']]);el('peModel').value='';clear();update()}
+ }
+ const colors={'404A':'#ffb061','22':'#74d69d','134a':'#81bcff','600a':'#ff9290','600':'#ff9290','290':'#c1cad4','410A':'#ffa9d6','32':'#73dcdf','452A':'#c1adff','407C':'#ffe597','513A':'#aadcc8'};
+ function selectGas(g){el('peGas').value=g;
+ for(const b of el('peButtons').children)b.setAttribute('aria-pressed',String(b.dataset.gas===g));
+ if(i===5){const stages=[...(g==='404A'?['Inicio de congelación · Manitowoc']:[]),...profiles[i][5]];options('peStage',stages.map(s=>[s,s]))}
+ update()}
+ function configureGas(){const group=el('peButtons'),list=gases(i,v('peKind'));group.replaceChildren();
+ for(const g of [...list,'other']){const b=document.createElement('button');b.type='button';b.dataset.gas=g;b.className=g==='other'?'pe-other':'pe-chip';b.textContent=g==='other'?'Mi gas no aparece':'R-'+g;if(colors[g])b.style.setProperty('--gas',colors[g]);b.onclick=()=>selectGas(g);group.append(b)}
+ selectGas(list[0])}
  function open(n){i=n;const [,title,description,,kinds,stages]=profiles[i];txt('peTitle',title);txt('peDescription',description);
  el('ptFamilies').hidden=true;el('ptProfile').hidden=false;el('peKindLabel').hidden=!kinds;
  options('peKind',(kinds||[]).map(k=>[k,k]));options('peStage',(stages||['Operación estable','Arranque']).map(s=>[s,s]));
- el('peAsset').value='';loadAssets();configureGas()}
+ configureGas()}
  const groups=new Map();
  profiles.forEach(([group,title,desc],n)=>{if(!groups.has(group)){const d=document.createElement('details'),s=document.createElement('summary');s.textContent=group;d.open=!groups.size;d.append(s);el('ptFamilyCards').append(d);groups.set(group,d)}
  const b=document.createElement('button'),t=document.createElement('strong'),sub=document.createElement('small');b.type='button';b.className='pt-equipment-card';t.textContent=title;sub.textContent=profiles[n][3].split(' ').map(g=>'R-'+g).join(' · ');b.append(t,sub);b.onclick=()=>open(n);groups.get(group).append(b)});
- function storageKey(){const a=assets[v('peAsset')];if(!ctx.user||!a)return null;return 'hsc.pt.stable:'+JSON.stringify([ctx.user,a.client,a.id,i,v('peKind'),v('peGas'),v('peStage'),v('peModel'),api.meters()])}
- function reading(id,phase){const g=v('peGas'),p=v(id);if(!p||!g||g==='other')return null;
- return root.HscPT.convert('R-'+g+(['404A','407C','410A','452A','513A'].includes(g)?':'+phase:''),false,Number(p),api.meters())}
- function update(){const g=v('peGas'),ready=g&&g!=='other',stage=v('peStage');el('peBody').hidden=!ready;el('peMissing').hidden=g!=='other';
- txt('peConditions',stage==='Arranque'||stage==='Cosecha'?'Etapa transitoria: no compares con una lectura estable.':'Compara únicamente con el mismo modelo, etapa y condiciones.');
- if(!ready)return;
- txt('peLocation',api.location()+' · Corrección de altitud solo en la conversión P-T.');
- el('peModelLabel').hidden=!(i===5&&g==='404A');
- const exact=i===5&&g==='404A'&&v('peModel')==='KM-1601SWH'&&stage==='Congelación';
- txt('peReference',exact?'Minuto 5 de congelación, ambiente 21 °C y agua de entrada 10 °C: succión 43 psig · alta 241 psig. Punto de referencia del manual, no una presión de carga.':'Sin presión de operación documentada aquí para este modelo y etapa. La regla convierte tu medición; no indica cuánto gas cargar.');
- const source=refs[i+':'+g];el('peSources').replaceChildren();if(source){const a=document.createElement('a');a.href=source[1];a.textContent=source[0];a.target='_blank';a.rel='noopener noreferrer';el('peSources').append(a)}
- for(const [id,phase] of [['peLow','vapor'],['peHigh','liquid']]){const t=reading(id,phase);txt(id+'T',v(id)===''?'—':t==null?'Fuera de tabla':t.toFixed(1)+' °C')}
- const key=storageKey();let last=null;try{if(key)last=JSON.parse(localStorage.getItem(key))}catch{}
- txt('peHistory',last?'Última confirmada: '+last.date+' · Baja '+last.low+' / alta '+last.high+' psig · '+last.note:key?'Aún no hay lectura estable guardada.':'Selecciona un equipo para consultar su referencia.');
- el('peSave').disabled=!key||['Arranque','Cosecha'].includes(stage)||reading('peLow','vapor')==null||reading('peHigh','liquid')==null||!v('peNote').trim()}
- el('peSave').onclick=()=>{update();if(el('peSave').disabled)return;try{localStorage.setItem(storageKey(),JSON.stringify({date:new Date().toLocaleDateString('es-MX'),low:v('peLow'),high:v('peHigh'),note:v('peNote').trim()}));update();txt('peStatus','Lectura guardada en este dispositivo.')}catch{txt('peStatus','No se pudo guardar en este dispositivo.')}};
+ function update(){
+ const g=v('peGas'),stage=v('peStage'),r=reference(i,g,stage,v('peKind'));
+ el('peBody').hidden=!g||g==='other';el('peMissing').hidden=g!=='other';
+ if(el('peBody').hidden)return;
+ const field=fieldLow(i,g,stage,v('peKind'));el('peField').hidden=field==null;
+ txt('peFieldLow',field==null?'':'≈ '+field);
+ txt('peModelName',r?r[3]:field!=null?'Sin tabla de fabricante para esta selección':'Sin referencia para esta selección');
+ el('peReadouts').hidden=!r;
+ if(r){for(const [id,value] of [['peLow',r[4]],['peHigh',r[5]]]){
+ txt(id,value||'—');txt(id+'Unit',!value?'No publicada':value.includes('inHg')?'':'psig');}}
+ txt('peConditions',r?r[6]:'No hay una presión de operación verificada aquí para este gas y etapa.');
+ const source=r?['Ver tabla del fabricante',r[7]]:refs[i+':'+g];
+ el('peSources').replaceChildren();if(source){const a=document.createElement('a');a.href=source[1];a.textContent=source[0];a.target='_blank';a.rel='noopener noreferrer';el('peSources').append(a)}
+ }
  el('ptModeEquip').onclick=()=>mode(true);el('ptModeRule').onclick=()=>mode(false);el('ptFamilyBack').onclick=()=>{el('ptProfile').hidden=true;el('ptFamilies').hidden=false};
  el('peRule').onclick=()=>{mode(false);api.openGas('R-'+v('peGas'))};el('peKind').onchange=configureGas;
- for(const id of ['peGas','peStage','peAsset','peModel'])el(id).onchange=()=>{if(id==='peGas')el('peModel').value='';clear();update()};
- for(const id of ['peLow','peHigh','peNote'])el(id).oninput=update;
+ el('peStage').onchange=update;
 }
-root.mountPtProfiles=mountPtProfiles;if(typeof module!=='undefined')module.exports={profiles,gases};
+root.mountPtProfiles=mountPtProfiles;if(typeof module!=='undefined')module.exports={profiles,gases,records,reference,fieldLow};
 })(typeof window==='undefined'?globalThis:window);
