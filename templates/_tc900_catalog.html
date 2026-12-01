@@ -7,7 +7,12 @@
 .tc-line small,.tc-line b{display:block}.tc-line button{min-width:44px;min-height:44px;font-size:1.4rem}.tc-line button[aria-pressed=true]{color:#a36400;background:#fff1bf}
 </style>
 <section class="view" data-view="tcCatalog"><article class="pt-box"><small>MANUALES DE CAMPO</small><h2>Controles</h2>
-<button type="button" class="tc-tile" data-tc-open="tcHub"><img loading="lazy" src="/static/tc900e-power.png" alt="Control Full Gauge TC-900E Power"><strong>Congelación</strong><span>Full Gauge · TC-900E →</span></button></article></section>
+<button type="button" class="tc-tile" data-tc-open="tcHub"><img loading="lazy" src="/static/tc900e-power.png" alt="Control Full Gauge TC-900E Power"><strong>Congelación</strong><span>Full Gauge · TC-900E →</span></button>
+<button type="button" class="tc-tile" data-tc-open="mtHub"><img loading="lazy" src="/static/MT_512_E_2_HP_eef62f34fd.png" alt=""><strong>Refrigeración</strong><span>Elegir MT-512E o MT-514E →</span></button></article></section>
+{% set modelos = [('mt512','MT-512E 2HP','13','MT_512_E_2_HP_eef62f34fd','Un relé. Deshielo natural por paro del compresor.','60_v5_ES_81d1418705'),('mt514','MT-514E','03','MT_514_E_b311104305','Segunda salida configurable, entrada digital y dos recetas.','69_v5_ES_369448a223')] %}
+<section class="view" data-view="mtHub"><article class="pt-box"><small>FULL GAUGE</small><h2>Refrigeración</h2><p>Elige el modelo y la versión de la etiqueta. No uses estas tablas para variantes Log o Faston.</p>
+{% for id,name,rev,img,desc,pdf in modelos %}<button type="button" class="tc-tile" data-tc-open="{{ id }}"><img loading="lazy" src="/static/{{ img }}.png" alt="{{ name }}"><strong>{{ name }} · v{{ rev }}</strong><span>{{ desc }}</span><b>Programación →</b></button>{% endfor %}</article></section>
+{% for id,name,rev,img,desc,pdf in modelos %}<section class="view" data-view="{{ id }}"><article class="pt-box"><small>REFRIGERACIÓN · {{ name }} · v{{ rev }}</small><h2>Programación</h2><p>Referencia de fábrica en °C; no muestra los ajustes actuales del equipo.</p><div id="{{ id }}Controls"><div class="tc-filters"><input id="{{ id }}Query" type="search" placeholder="F02, deshielo…" aria-label="Buscar función"><button id="{{ id }}Stars" aria-pressed="false">☆ Solo favoritas</button></div><small>Las estrellas se guardan para este modelo en este dispositivo.</small><p id="{{ id }}Count" role="status"></p><div id="{{ id }}Rows"></div></div><a href="https://fullgauge-strapi-prod-media-f340da7.s3.sa-east-1.amazonaws.com/{{ pdf }}.pdf" target="_blank" rel="noopener">Manual oficial · {{ name }} v{{ rev }}</a></article></section>{% endfor %}
 <section class="view" data-view="tcHub"><article class="pt-box"><small>FULL GAUGE · CONGELACIÓN</small><h2>TC-900E</h2>
 <button class="tc-tile primary" data-tc-open="tcProgram"><strong>Programación →</strong><span>Funciones, valores de fábrica y favoritas</span></button>
 <button class="tc-tile" data-tc-open="tcGuide"><strong>Guía rápida</strong><span>Uso del control y preguntas frecuentes</span></button></article></section>
@@ -16,4 +21,5 @@
 <div id="tcControls" hidden><div class="tc-filters"><input id="tcQuery" type="search" aria-label="Buscar función" placeholder="F03, deshielo…"><button id="tcStars" aria-pressed="false">☆ Solo favoritas</button></div>
 <small>Valores de fábrica, no ajustes actuales. Las estrellas se guardan en este dispositivo.</small>
 <p id="tcCount" role="status"></p><div id="tcRows"></div></div></article></section>
-<script src="/static/tc900_program.js"></script>
+<script src="/static/mt_programs.js"></script>
+<script src="/static/tc900_program.js?v=2"></script>

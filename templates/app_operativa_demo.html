@@ -749,7 +749,8 @@
   function writeBrowserNavigation(replace=false,guard=false,view=current,stack=historyStack){if(!browserHistoryReady)return;const state=browserNavigationState(guard,view,stack),url=browserNavigationUrl(view,guard);if(replace)window.history.replaceState(state,'',url);else window.history.pushState(state,'',url);}
   function canonicalPath(view){
     if(['pt','tcCatalog'].includes(view))return ['tools',view];
-    if(view==='tcHub')return ['tools','tcCatalog',view];
+    if(['tcHub','mtHub'].includes(view))return ['tools','tcCatalog',view];
+    if(['mt512','mt514'].includes(view))return ['tools','tcCatalog','mtHub',view];
     if(['tcGuide','tcProgram'].includes(view))return ['tools','tcCatalog','tcHub',view];
     if(current==='client'&&view==='clientEditor')return ['clients','client','clientEditor'];
     if(clientHubViews.includes(view))return ['clients','client',view];
@@ -767,7 +768,8 @@
   }
   function parentView(view){
     if(['pt','tcCatalog'].includes(view))return 'tools';
-    if(view==='tcHub')return 'tcCatalog';
+    if(['tcHub','mtHub'].includes(view))return 'tcCatalog';
+    if(['mt512','mt514'].includes(view))return 'mtHub';
     if(['tcGuide','tcProgram'].includes(view))return 'tcHub';
     if(view==='clientEditor'&&historyStack.at(-2)==='client')return 'client';
     if(clientHubViews.includes(view))return 'client';
@@ -798,6 +800,7 @@
   views.tcGuide=['Herramientas','Guía TC-900E'];
   Object.assign(views,{tcCatalog:['Herramientas','Controles'],tcHub:['Congelación','TC-900E'],tcProgram:['TC-900E','Programación']});
   $('#electricGuideOpen').onclick=$('#manualGuideOpen').onclick=()=>showView('tcCatalog');
+  Object.assign(views,{mtHub:['Herramientas','Refrigeración'],mt512:['Programación','MT-512E 2HP'],mt514:['Programación','MT-514E']});
   document.querySelectorAll('[data-tc-open]').forEach(b=>b.onclick=()=>showView(b.dataset.tcOpen));
   let restoringReportOpen=false;
   function consumeNotificationDestination(){const url=new URL(location.href),params=new URLSearchParams(url.search);if(['open','client','fault'].some(key=>params.has(key))){for(const key of ['open','client','fault'])url.searchParams.delete(key);window.history.replaceState(window.history.state,'',`${url.pathname}${url.search}${url.hash}`);}return params;}
@@ -814,7 +817,7 @@
     if(appKind==='partner'||serverRole==='client'||(account.isOwner&&state.mode==='partner'))currentMode='partner';
     else currentMode='tech';
     const allowedRoots=currentMode==='partner'?['partner','partnerEquipment','equipment','partnerReports','partnerFaults','partnerDocuments','reportView']:['clients','client','equipment','report','reportView','agenda','profile','expenses','worklists','worklist','repairs','repair','repairEditor'];
-    if(currentMode!=='partner')allowedRoots.push('tools','pt','tcCatalog','tcHub','tcGuide','tcProgram',...clientHubViews);
+    if(currentMode!=='partner')allowedRoots.push('tools','pt','tcCatalog','tcHub','tcGuide','tcProgram','mtHub','mt512','mt514',...clientHubViews);
     if(account.isOwner)allowedRoots.push('users','userPermissions','clientEditor','equipmentEditor','payments','payAccount');
     const requestedSection=entryParams.get('open');
     if(currentMode!=='partner'&&requestedSection==='expenses')state.view='expenses';

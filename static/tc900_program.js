@@ -118,24 +118,27 @@ const tc900Tables = {
     ["Permitir apagado del control","0 (no)","2","","0 (no)"],
   ],
 };
-(()=>{
- const id=s=>document.getElementById(s), version=id('tcProgVersion'), query=id('tcQuery'), toggle=id('tcStars');
+function mountProgram(prefix,tables,keys,fixed){
+ const id=s=>document.getElementById(prefix+s.slice(2)), version=fixed?{value:fixed}:id('tcProgVersion'), query=id('tcQuery'), toggle=id('tcStars');
  let favorites=new Set(),only=false;
- const key=()=>'hsc.tc900.favorite.'+({power:'power-v04',hp:'2hp-v05'})[version.value];
+ const key=()=>keys[version.value];
  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
  function render(){
    const rows=id('tcRows');rows.replaceChildren();let count=0;
    toggle.setAttribute('aria-pressed',String(only));toggle.textContent=only?'★ Solo favoritas':'☆ Solo favoritas';
-   (tc900Tables[version.value]||[]).forEach(([name,min,max,unit,original],i)=>{
+   (tables[version.value]||[]).forEach(([name,min,max,unit,original],i)=>{
      const code='F'+String(i+1).padStart(2,'0'),star=favorites.has(code);
      if((only&&!star)||!norm(code+' '+name).includes(norm(query.value)))return;
      const line=document.createElement('div'),info=document.createElement('div'),b=document.createElement('b'),value=document.createElement('span'),range=document.createElement('small'),btn=document.createElement('button');
-     line.className='tc-line';b.textContent=code+' · '+name;value.textContent=('Fábrica: '+original+' '+unit).trim();range.textContent=('Rango: '+min+' a '+max+' '+unit).trim();btn.type='button';btn.dataset.code=code;btn.textContent=star?'★':'☆';btn.setAttribute('aria-label','Destacar '+code);btn.setAttribute('aria-pressed',String(star));info.append(b,value,range);line.append(info,btn);rows.append(line);count++;
+     if(unit==='—')unit='';
+     line.className='tc-line';b.textContent=code+' · '+name;value.textContent=original==='—'?'Sin valor de fábrica':('Fábrica: '+original+' '+unit).trim();range.textContent=min==='—'?'':('Rango: '+min+' a '+max+' '+unit).trim();btn.type='button';btn.dataset.code=code;btn.textContent=star?'★':'☆';btn.setAttribute('aria-label','Destacar '+code);btn.setAttribute('aria-pressed',String(star));info.append(b,value,range);line.append(info,btn);rows.append(line);count++;
    });
    id('tcCount').textContent=count?count+' funciones':(only?'No hay favoritas que coincidan.':'Sin coincidencias.');
  }
- function select(){only=false;query.value='';favorites=new Set();try{favorites=new Set(JSON.parse(localStorage.getItem(key())||'[]'))}catch(_){}id('tcControls').hidden=!tc900Tables[version.value];render()}
+ function select(){only=false;query.value='';favorites=new Set();try{favorites=new Set(JSON.parse(localStorage.getItem(key())||'[]'))}catch(_){}id('tcControls').hidden=!tables[version.value];render()}
  version.onchange=select;query.oninput=render;toggle.onclick=()=>{only=!only;render()};
  id('tcRows').onclick=e=>{const code=e.target.closest('button')?.dataset.code;if(!code)return;if(favorites.has(code))favorites.delete(code);else favorites.add(code);try{localStorage.setItem(key(),JSON.stringify([...favorites]))}catch(_){}render();(id('tcRows').querySelector('[data-code="'+code+'"]')||toggle).focus({preventScroll:true})};
  select();
-})();
+}
+mountProgram('tc',tc900Tables,{power:'hsc.tc900.favorite.power-v04',hp:'hsc.tc900.favorite.2hp-v05'});
+for(const [model,v] of [['mt512','13'],['mt514','03']])mountProgram(model,mtPrograms,{[model]:'hsc.favorite.'+model+'.v'+v},model);
