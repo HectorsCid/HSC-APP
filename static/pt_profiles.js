@@ -52,7 +52,9 @@ function fieldLow(i,g,stage,kind){
 }
 function mountPtProfiles(api){
  const el=id=>document.getElementById(id),v=id=>el(id).value,txt=(id,s)=>el(id).textContent=s;
- const options=(id,opts)=>el(id).replaceChildren(...opts.map(([val,label])=>new Option(label,val)));
+ function choices(id,values,changed){const group=el(id+'Buttons');group.replaceChildren();el(id).value=values[0]||'';
+ for(const value of values){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=value;b.setAttribute('aria-pressed',String(value===values[0]));
+ b.onclick=()=>{el(id).value=value;for(const peer of group.children)peer.setAttribute('aria-pressed',String(peer===b));changed()};group.append(b)}}
  let i=0;
  function mode(eq){el('ptRulePane').hidden=eq;el('ptEquipmentPane').hidden=!eq;
  for(const [id,on] of [['ptModeEquip',eq],['ptModeRule',!eq]]){el(id).className=on?'primary':'secondary';el(id).setAttribute('aria-pressed',String(on))}
@@ -60,17 +62,19 @@ function mountPtProfiles(api){
  const colors={'404A':'#ffb061','22':'#74d69d','134a':'#81bcff','600a':'#ff9290','600':'#ff9290','290':'#c1cad4','410A':'#ffa9d6','32':'#73dcdf','452A':'#c1adff','407C':'#ffe597','513A':'#aadcc8'};
  function selectGas(g){el('peGas').value=g;
  for(const b of el('peButtons').children)b.setAttribute('aria-pressed',String(b.dataset.gas===g));
- if(i===5){const stages=[...(g==='404A'?['Inicio de congelación · Manitowoc']:[]),...profiles[i][5]];options('peStage',stages.map(s=>[s,s]))}
+ const stages=i===5&&g==='404A'?[cold,'Inicio de congelación · Manitowoc']:[profiles[i][5]?.[0]||stable];
+ choices('peStage',stages,update);el('peStageLabel').hidden=stages.length<2||g==='other';
+ txt('peStageCaption',stages.length===1&&g!=='other'?'Referencia: '+stages[0]:'');
  update()}
  function configureGas(){const group=el('peButtons'),list=gases(i,v('peKind'));group.replaceChildren();
  for(const g of [...list,'other']){const b=document.createElement('button');b.type='button';b.dataset.gas=g;b.className=g==='other'?'pe-other':'pe-chip';b.textContent=g==='other'?'Mi gas no aparece':'R-'+g;if(colors[g])b.style.setProperty('--gas',colors[g]);b.onclick=()=>selectGas(g);group.append(b)}
  selectGas(list[0])}
  function open(n){i=n;const [,title,description,,kinds,stages]=profiles[i];txt('peTitle',title);txt('peDescription',description);
  el('ptFamilies').hidden=true;el('ptProfile').hidden=false;el('peKindLabel').hidden=!kinds;
- options('peKind',(kinds||[]).map(k=>[k,k]));options('peStage',(stages||['Operación estable','Arranque']).map(s=>[s,s]));
+ choices('peKind',kinds||[],configureGas);
  configureGas()}
  const groups=new Map();
- profiles.forEach(([group,title,desc],n)=>{if(!groups.has(group)){const d=document.createElement('details'),s=document.createElement('summary');s.textContent=group;d.open=!groups.size;d.append(s);el('ptFamilyCards').append(d);groups.set(group,d)}
+ profiles.forEach(([group,title,desc],n)=>{if(!groups.has(group)){const d=document.createElement('div'),s=document.createElement('h3');s.textContent=group;d.append(s);el('ptFamilyCards').append(d);groups.set(group,d)}
  const b=document.createElement('button'),t=document.createElement('strong'),sub=document.createElement('small');b.type='button';b.className='pt-equipment-card';t.textContent=title;sub.textContent=profiles[n][3].split(' ').map(g=>'R-'+g).join(' · ');b.append(t,sub);b.onclick=()=>open(n);groups.get(group).append(b)});
  function update(){
  const g=v('peGas'),stage=v('peStage'),r=reference(i,g,stage,v('peKind'));
@@ -87,8 +91,7 @@ function mountPtProfiles(api){
  el('peSources').replaceChildren();if(source){const a=document.createElement('a');a.href=source[1];a.textContent=source[0];a.target='_blank';a.rel='noopener noreferrer';el('peSources').append(a)}
  }
  el('ptModeEquip').onclick=()=>mode(true);el('ptModeRule').onclick=()=>mode(false);el('ptFamilyBack').onclick=()=>{el('ptProfile').hidden=true;el('ptFamilies').hidden=false};
- el('peRule').onclick=()=>{mode(false);api.openGas('R-'+v('peGas'))};el('peKind').onchange=configureGas;
- el('peStage').onchange=update;
+ el('peRule').onclick=()=>{mode(false);api.openGas('R-'+v('peGas'))};
 }
 root.mountPtProfiles=mountPtProfiles;if(typeof module!=='undefined')module.exports={profiles,gases,records,reference,fieldLow};
 })(typeof window==='undefined'?globalThis:window);
