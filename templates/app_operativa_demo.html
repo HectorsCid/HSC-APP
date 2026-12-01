@@ -799,6 +799,7 @@
   function openRoot(name){if(name===current)return;historyStack=[name];showView(name,false);if(browserHistoryReady)writeBrowserNavigation(true,false,name,historyStack);}
   Object.assign(views,{tools:['HSC Técnico','Herramientas'],pt:['Herramientas','Presión y temperatura']});
   $('#ptOpen').onclick=()=>showView('pt');
+  document.addEventListener('hsc-pt-equipment',e=>{if(currentMode==='partner')return;e.detail.user=account.id;e.detail.assets=equipment.filter(x=>equipmentMeta[x[0]]?.active).map(x=>({id:x[0],name:x[1]+' · '+x[0],client:equipmentMeta[x[0]].client,model:equipmentMeta[x[0]].model}))});
   Object.assign(views,{tcCatalog:['Herramientas','Manuales'],fieldWiring:['Herramientas','Eléctrico'],tcProgram:['TC-900E','Programación']});
   $('#manualGuideOpen').onclick=()=>showView('tcCatalog');
   $('#electricGuideOpen').onclick=()=>showView('fieldWiring');

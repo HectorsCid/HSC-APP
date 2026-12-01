@@ -1,0 +1,19 @@
+<style>
+.pt-families{display:grid;gap:10px}.pt-families details{border:1px solid var(--line);background:var(--deep);border-radius:16px;padding:12px}.pt-families summary{cursor:pointer;font-weight:750;padding:4px}
+.pt-equipment-card{display:grid;gap:4px;margin-top:8px;padding:12px;width:100%;text-align:left;background:linear-gradient(110deg,#183e56,#225963);color:#fff;border:0;border-radius:12px}.pt-equipment-card small{color:#daedf5}
+.pt-profile select,.pt-profile input{width:100%;min-width:0;padding:8px;border:1px solid var(--line);background:var(--deep);color:var(--text);border-radius:9px;min-height:44px}.pt-profile label,.pt-profile details{margin-block:9px}.pt-profile h2{margin:.4rem 0}.pt-profile .pt-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pt-profile .pt-fields output{font-weight:700}.pt-profile .pt-fields>div{padding:10px;background:var(--surface-2);border-radius:12px}.pt-profile summary{cursor:pointer}.pt-profile .muted{font-size:.9rem}
+</style>
+<div id="ptEquipmentPane" hidden class="pt-profile">
+ <div id="ptFamilies"><small>GUÍA DE CAMPO</small><h2>¿Qué equipo revisas?</h2><div class="pt-families" id="ptFamilyCards"></div></div>
+ <div id="ptProfile" hidden><button class="secondary" type="button" id="ptFamilyBack">← Equipos</button><h2 id="peTitle"></h2><p id="peDescription"></p>
+ <div class="pt-fields"><label id="peKindLabel">Variante<select id="peKind"></select></label><label>Gas de placa<select id="peGas"></select></label></div>
+ <label>Etapa de operación<select id="peStage"></select></label><p class="muted" id="peConditions"></p>
+ <div id="peBody" hidden><p id="peLocation" class="muted"></p><strong>Referencia del fabricante</strong><label id="peModelLabel" hidden>Modelo de placa<select id="peModel"><option value="">Otro / sin confirmar</option><option>KM-1601SWH</option></select></label>
+ <p id="peReference"></p><p id="peSources" class="muted"></p>
+ <div class="pt-fields"><label>Baja · psig<input type="number" min="0" step="any" inputmode="decimal" id="peLow"></label><label>Alta · psig<input type="number" min="0" step="any" inputmode="decimal" id="peHigh"></label></div>
+ <div class="pt-fields" aria-live="polite"><div><small>Saturación · succión</small><br><output id="peLowT"></output></div><div><small>Saturación · líquido</small><br><output id="peHighT"></output></div></div>
+ <p><button type="button" class="secondary" id="peRule">Abrir regla P-T</button></p>
+ <details><summary>Última lectura estable · Registro HSC local</summary><label>Equipo de inventario<select id="peAsset"></select></label><p id="peHistory"></p>
+ <label>Condiciones observadas<input id="peNote" maxlength="200" placeholder="Ej. ambiente 26 °C, gabinete 4 °C"></label><button type="button" id="peSave" class="secondary">Confirmar y guardar lectura estable</button><p id="peStatus" role="status"></p><small>Solo en este dispositivo y cuenta. No modifica el reporte de servicio.</small></details></div>
+ <p hidden id="peMissing">Consulta la placa y el manual del modelo. No sustituyas el refrigerante por otro de la lista.</p></div>
+</div>

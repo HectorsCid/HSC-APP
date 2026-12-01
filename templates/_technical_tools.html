@@ -56,6 +56,9 @@ html[data-theme="light"] .pt-box{--pt-ink:#075378;--pt-tint:#d9f2ff;--pt-warm:#8
 {% include '_tc900_catalog.html' %}
 <section class="view" data-view="pt">
  <div class="pt-box">
+  <div class="pt-modes"><button type="button" class="primary" id="ptModeRule" aria-pressed="true">Regla P-T</button><button type="button" class="secondary" id="ptModeEquip" aria-pressed="false">Por equipo</button></div>
+  {% include '_pt_profiles.html' %}
+  <div id="ptRulePane">
   <div class="pt-console"><div class="pt-ruler"><div class="pt-units"><span>psig</span><span>°C</span></div>
    <svg id="ptRule" viewBox="0 0 120 320" preserveAspectRatio="none" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Regla de saturación, temperatura en grados Celsius" aria-valuemin="-23.33" aria-valuemax="65.56">
     <g id="ptTicks" fill="currentColor" font-size="11" font-family="system-ui"></g>
@@ -93,9 +96,10 @@ html[data-theme="light"] .pt-box{--pt-ink:#075378;--pt-tint:#d9f2ff;--pt-warm:#8
   </div></details>
   <details class="pt-more"><summary>Datos del refrigerante</summary><p id="ptGasInfo"></p>
   <small>Desde 0 psig, sin vacío. Presión atmosférica estimada, sin GPS. Fuente: <a id="ptSource" href="https://forane.arkema.com/en/resources/forane-pt-app/" target="_blank" rel="noopener">Forane de Arkema</a><span id="ptLowSource"> y <a href="https://coolprop.org/" target="_blank" rel="noopener">CoolProp</a> para el tramo de baja presión</span>.</small></details>
- </div>
+ </div></div>
 </section>
-<script src="{{ url_for('static',filename='technical_pt.js',v=5) }}"></script>
+<script src="{{ url_for('static',filename='technical_pt.js',v=6) }}"></script>
+<script src="{{ url_for('static',filename='pt_profiles.js',v=1) }}"></script>
 <script>
 (()=>{
  const el=id=>document.getElementById(id),fmt=n=>Number(n.toFixed(1)).toLocaleString('es-MX'), norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -116,7 +120,7 @@ html[data-theme="light"] .pt-box{--pt-ink:#075378;--pt-tint:#d9f2ff;--pt-warm:#8
    site=choice;meters=m;locationLabel();draw();el('ptLocation').open=false;
    try{localStorage.setItem(key,JSON.stringify({site,meters}))}catch{el('ptRange').textContent+=' Ubicación aplicada solo para esta sesión.'}
  };
- const catalog={'R-134a':'HFC','R-22':'HCFC','R-32':'Difluorometano','R-290':'Propano','R-404A':'Mezcla','R-407C':'Mezcla','R-410A':'Mezcla','R-600':'n-butano'};
+ const catalog={'R-134a':'HFC','R-22':'HCFC','R-32':'Difluorometano','R-290':'Propano','R-404A':'Mezcla','R-407C':'Mezcla','R-410A':'Mezcla','R-600':'n-butano','R-600a':'Isobutano','R-452A':'Mezcla','R-513A':'Mezcla'};
  const gasList=Object.keys(catalog),favKey='hsc.pt.favorites.v1';let chosen=gasList[0],favorites=new Set();
  try{const saved=JSON.parse(localStorage.getItem(favKey));if(Array.isArray(saved))favorites=new Set(saved.filter(g=>g in catalog))}catch{}
  el('ptOpen').dataset.keywords+=' '+gasList.join(' ')+' '+Object.values(catalog).join(' ');
@@ -181,6 +185,7 @@ html[data-theme="light"] .pt-box{--pt-ink:#075378;--pt-tint:#d9f2ff;--pt-warm:#8
    el('ptLowSource').hidden=chosen==='R-600';
    el('ptSource').textContent=nist?'NIST Chemistry WebBook':'Forane de Arkema';
    el('ptSource').href=nist?'https://webbook.nist.gov/cgi/cbook.cgi?Mask=4&ID='+nist:'https://forane.arkema.com/en/resources/forane-pt-app/';
+   if(['R-600a','R-452A','R-513A'].includes(chosen)){el('ptSource').textContent='CoolProp 7.2.0';el('ptSource').href='https://coolprop.org/';el('ptLowSource').hidden=true}
    const gas=chosen+(blend?':'+phase():'');
    const [p0,p1]=HscPT.limits(gas,false,meters),[t0,t1]=HscPT.limits(gas,true,meters);
    slider.min=Math.floor(t0*10)/10;rule.setAttribute('aria-valuemin',t0.toFixed(2));
@@ -212,5 +217,6 @@ html[data-theme="light"] .pt-box{--pt-ink:#075378;--pt-tint:#d9f2ff;--pt-warm:#8
  pressure.oninput=()=>{fromTemp=false;draw()};temp.oninput=()=>{fromTemp=true;draw()};
  slider.oninput=()=>dial(Number(slider.value));
  el('ptPhaseLabel').onchange=draw;locationLabel();draw();
+ mountPtProfiles({meters:()=>meters,location:()=>el('ptSite').textContent,openGas:g=>{if(!catalog[g])return;chosen=g;el('ptGasName').textContent=g;el('ptPhaseLabel').querySelector('[value="vapor"]').checked=true;temp.value='0';fromTemp=true;draw()}});
 })();
 </script>
