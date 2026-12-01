@@ -1,0 +1,19 @@
+<style>
+.tc-tile{display:grid;width:100%;gap:.4rem;text-align:left;padding:1rem;margin:.6rem 0;border-radius:18px}
+.tc-tile img{width:100%;height:145px;object-fit:contain;background:#eaf1f7;border-radius:12px}
+.tc-tile strong{font-size:1.25rem}.tc-tile.primary{background:#17599b;color:white}
+.tc-filters{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-block:1rem}.tc-filters input{flex:1;min-width:9rem}
+.tc-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.6rem;border-top:1px solid #8090a455;padding:.8rem 0}
+.tc-line small,.tc-line b{display:block}.tc-line button{min-width:44px;min-height:44px;font-size:1.4rem}.tc-line button[aria-pressed=true]{color:#a36400;background:#fff1bf}
+</style>
+<section class="view" data-view="tcCatalog"><article class="pt-box"><small>MANUALES DE CAMPO</small><h2>Controles</h2>
+<button type="button" class="tc-tile" data-tc-open="tcHub"><img loading="lazy" src="/static/tc900e-power.png" alt="Control Full Gauge TC-900E Power"><strong>Congelación</strong><span>Full Gauge · TC-900E →</span></button></article></section>
+<section class="view" data-view="tcHub"><article class="pt-box"><small>FULL GAUGE · CONGELACIÓN</small><h2>TC-900E</h2>
+<button class="tc-tile primary" data-tc-open="tcProgram"><strong>Programación →</strong><span>Funciones, valores de fábrica y favoritas</span></button>
+<button class="tc-tile" data-tc-open="tcGuide"><strong>Guía rápida</strong><span>Uso del control y preguntas frecuentes</span></button></article></section>
+<section class="view" data-view="tcProgram"><article class="pt-box"><small>TC-900E · REFERENCIA EN °C</small><h2>Programación</h2>
+<label>Versión del control<select id="tcProgVersion"><option value="">Elige la versión de la etiqueta</option><option value="power">Power · v04</option><option value="hp">2HP · v05</option></select></label>
+<div id="tcControls" hidden><div class="tc-filters"><input id="tcQuery" type="search" aria-label="Buscar función" placeholder="F03, deshielo…"><button id="tcStars" aria-pressed="false">☆ Solo favoritas</button></div>
+<small>Valores de fábrica, no ajustes actuales. Las estrellas se guardan en este dispositivo.</small>
+<p id="tcCount" role="status"></p><div id="tcRows"></div></div></article></section>
+<script src="/static/tc900_program.js"></script>
