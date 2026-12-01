@@ -748,7 +748,7 @@
   function browserNavigationUrl(view=current,guard=false){const url=new URL(location.href);url.hash=guard?'hsc-proteccion':`hsc-${view}`;return `${url.pathname}${url.search}${url.hash}`;}
   function writeBrowserNavigation(replace=false,guard=false,view=current,stack=historyStack){if(!browserHistoryReady)return;const state=browserNavigationState(guard,view,stack),url=browserNavigationUrl(view,guard);if(replace)window.history.replaceState(state,'',url);else window.history.pushState(state,'',url);}
   function canonicalPath(view){
-    if(view==='pt')return ['tools','pt'];
+    if(['pt','tcGuide'].includes(view))return ['tools',view];
     if(current==='client'&&view==='clientEditor')return ['clients','client','clientEditor'];
     if(clientHubViews.includes(view))return ['clients','client',view];
     if(currentMode!=='partner'&&((current==='clientDevices'&&['equipment','equipmentEditor'].includes(view))||(current==='clientHistory'&&view==='reportView')||(current==='clientSettings'&&view==='clientEditor')))return ['clients','client',current,view];
@@ -764,7 +764,7 @@
     return paths[view]||[view];
   }
   function parentView(view){
-    if(view==='pt')return 'tools';
+    if(['pt','tcGuide'].includes(view))return 'tools';
     if(view==='clientEditor'&&historyStack.at(-2)==='client')return 'client';
     if(clientHubViews.includes(view))return 'client';
     if(historyStack.at(-1)===view&&clientHubViews.includes(historyStack.at(-2)))return historyStack.at(-2);
@@ -791,6 +791,8 @@
   function openRoot(name){if(name===current)return;historyStack=[name];showView(name,false);if(browserHistoryReady)writeBrowserNavigation(true,false,name,historyStack);}
   Object.assign(views,{tools:['HSC Técnico','Herramientas'],pt:['Herramientas','Presión y temperatura']});
   $('#ptOpen').onclick=()=>showView('pt');
+  views.tcGuide=['Herramientas','Guía TC-900E'];
+  $('#electricGuideOpen').onclick=$('#manualGuideOpen').onclick=()=>showView('tcGuide');
   let restoringReportOpen=false;
   function consumeNotificationDestination(){const url=new URL(location.href),params=new URLSearchParams(url.search);if(['open','client','fault'].some(key=>params.has(key))){for(const key of ['open','client','fault'])url.searchParams.delete(key);window.history.replaceState(window.history.state,'',`${url.pathname}${url.search}${url.hash}`);}return params;}
   function restoreOperationalNavigation(){
@@ -806,7 +808,7 @@
     if(appKind==='partner'||serverRole==='client'||(account.isOwner&&state.mode==='partner'))currentMode='partner';
     else currentMode='tech';
     const allowedRoots=currentMode==='partner'?['partner','partnerEquipment','equipment','partnerReports','partnerFaults','partnerDocuments','reportView']:['clients','client','equipment','report','reportView','agenda','profile','expenses','worklists','worklist','repairs','repair','repairEditor'];
-    if(currentMode!=='partner')allowedRoots.push('tools','pt',...clientHubViews);
+    if(currentMode!=='partner')allowedRoots.push('tools','pt','tcGuide',...clientHubViews);
     if(account.isOwner)allowedRoots.push('users','userPermissions','clientEditor','equipmentEditor','payments','payAccount');
     const requestedSection=entryParams.get('open');
     if(currentMode!=='partner'&&requestedSection==='expenses')state.view='expenses';
