@@ -1,0 +1,29 @@
+<style>
+.tc-tile{border:1px solid #8194aa66;border-inline-start:4px solid #408cc4;box-shadow:0 3px 12px #10274112;min-width:0}
+.tc-tile strong{line-height:1.15;letter-spacing:-.025em}.tc-tile span{font-weight:500}.tc-tile img{background:radial-gradient(ellipse,#fff,#d4e2ed)}
+.tc-line{margin-block:.35rem;padding:.8rem;border:1px solid #8498ab45;border-radius:12px}.tc-line b{margin-bottom:.25rem}.tc-line small{opacity:.82}
+.tc-tile.vr-brand{background:linear-gradient(112deg,#10394c,#116670);color:white;border-color:#207b81}.vr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:.7rem}
+.vr-grid .tc-tile{margin:0;align-content:start}.vr-grid small,.vr-brand small{letter-spacing:.1em;font-weight:750}
+.vr-grid .vr-alarm{border-inline-start-color:#db7048}.vr-grid .vr-proc{border-inline-start-color:#39a688}
+.vr-entry{border:1px solid #859aaf66;border-radius:14px;padding:.85rem;margin:.6rem 0;overflow-wrap:anywhere}.vr-entry strong{display:block;margin:.25rem 0}.vr-entry small{font-weight:650}.vr-entry p{margin:.35rem 0}
+.vr-code{display:inline-block;font:700 1rem monospace;color:#fff;background:#255777;border-radius:6px;padding:.2rem .5rem}.vr-error .vr-code{background:#92452e}.vr-step{border-inline-start:4px solid #309783}
+</style>
+<section class="view" data-view="vrHub"><article class="pt-box"><small>TRAVERS · MANUAL DE CAMPO</small><h2>Daikin VRV</h2><p>RXYQ72–408TAYDU / TATJU · R-410A · 60 Hz</p><div class="vr-grid">
+<button class="tc-tile" data-tc-open="vrCodes"><small>01 · CONSULTA</small><strong>Códigos</strong><span>Leer datos e identificar ajustes →</span></button>
+<button class="tc-tile vr-alarm" data-tc-open="vrErrors"><small>02 · DIAGNÓSTICO</small><strong>Errores</strong><span>Buscar alarmas y subcódigos →</span></button>
+<button class="tc-tile vr-proc" data-tc-open="vrActions"><small>03 · SERVICIO</small><strong>Funciones</strong><span>Consultar historial, salir o reinicializar →</span></button></div><p class="muted">Referencia SiUS341615E. Confirma la placa antes de usarla; los números de página son los impresos en el manual.</p></article></section>
+{% for id,title,hint in [('vrCodes','Códigos','1-42, presión, termostato…'),('vrErrors','Errores','E3-01, U4, drenaje…')] %}
+<section class="view" data-view="{{ id }}"><article class="pt-box"><small>TRAVERS · RXYQ-TA</small><h2>{{ title }}</h2><p>{{ 'El modo 1 consulta datos. El modo 2 modifica el equipo. En interiores, la misma clave puede variar por modelo o accesorio.' if id=='vrCodes' else 'Anota código, subcódigo y unidad antes de reiniciar. Una protección no identifica por sí sola la pieza dañada.' }}</p>
+<div class="tc-filters"><input type="search" id="{{ id }}Query" placeholder="{{ hint }}" aria-label="Buscar en {{ title }}"><select id="{{ id }}Group" aria-label="Filtrar tipo"><option value="">Todos los tipos</option></select></div>
+<p role="status" id="{{ id }}Count"></p><div id="{{ id }}Rows"></div><button id="{{ id }}More" type="button">Ver más resultados</button></article></section>{% endfor %}
+<section class="view" data-view="vrActions"><article class="pt-box"><small>TRAVERS · SERVICIO</small><h2>Funciones de campo</h2>
+{% for label,title,body,page in [
+('MANDO · ERROR ACTIVO','Identificar aviso o paro','En BRC1E, si aparece Error o Warning, pulsa Menu/OK para leer el código y el modelo. Luz verde parpadeante con paro indica falla; luz fija con el equipo operando indica advertencia.','168'),
+('MANDO INALÁMBRICO','Leer un código por pitidos','Pulsa INSPECTION/TEST. Selecciona UNIT No. con las flechas. Con MODE pasa al primer dígito y luego al segundo; recorre sus valores con las flechas. Durante la selección de dígitos, dos pitidos indican que coincide el primero y el tono continuo confirma ambos. MODE devuelve a normal.','169–170'),
+('MANDO · BRC1E','Consultar el historial','Desde la pantalla principal, mantén Cancelar al menos 4 segundos. En ajustes de servicio abre Error History. Registra unidad y código antes de intervenir.','167–168'),
+('PLACA EXTERIOR · LECTURA','Leer un dato sin cambiar el ajuste','En modo normal, pulsa BS1 (MODE) una vez. Con BS2 (SET) selecciona el número de monitor y pulsa BS3 (RETURN) para leerlo. BS3 vuelve al inicio del monitor; BS1 regresa a normal.','126'),
+('HISTORIAL EXTERIOR','Distinguir falla de reintento','En monitor, 1-17 a 1-19 son las últimas tres fallas con paro; 1-23 a 1-25 son reintentos. BS2 permite alternar código y detalle durante la consulta. Si el problema es interior, revisa también su mando.','130'),
+('REINICIO · SOLO TRAS CAMBIO DE TARJETA','Reinicializar comunicación','No es un borrado universal de alarmas. Tras instalar y configurar la tarjeta exterior de repuesto conforme a su tabla, el manual indica mantener BS3 (RETURN) al menos 5 segundos. Después requiere prueba desde la exterior con BS2 hasta ver t01. Solo personal calificado, con las condiciones previas de la prueba verificadas.','121–122'),
+('ALIMENTACIÓN','Distinguir rearranque de reset','El ajuste interior 12(22) / 5 determina el rearranque después de un corte. El equipo puede volver a arrancar sin aviso. No uses un corte de alimentación como sustituto del diagnóstico.','110')
+] %}<div class="vr-entry vr-step"><small>{{ label }} · pág. {{ page }}</small><strong>{{ title }}</strong><p>{{ body }}</p></div>{% endfor %}</article></section>
+<script defer src="/static/travers_reference.js"></script><script defer src="/static/travers_browser.js"></script>

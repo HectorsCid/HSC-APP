@@ -8,7 +8,9 @@
 </style>
 <section class="view" data-view="tcCatalog"><article class="pt-box"><small>MANUALES DE CAMPO</small><h2>Controles</h2>
 <button type="button" class="tc-tile" data-tc-open="tcHub"><img loading="lazy" src="/static/tc900e-power.png" alt="Control Full Gauge TC-900E Power"><strong>Congelación</strong><span>Full Gauge · TC-900E →</span></button>
-<button type="button" class="tc-tile" data-tc-open="mtHub"><img loading="lazy" src="/static/MT_512_E_2_HP_eef62f34fd.png" alt=""><strong>Refrigeración</strong><span>Elegir MT-512E o MT-514E →</span></button></article></section>
+<button type="button" class="tc-tile" data-tc-open="mtHub"><img loading="lazy" src="/static/MT_512_E_2_HP_eef62f34fd.png" alt=""><strong>Refrigeración</strong><span>Elegir MT-512E o MT-514E →</span></button>
+<button type="button" class="tc-tile vr-brand" data-tc-open="vrHub"><small>SISTEMAS VRV · DAIKIN</small><strong>Travers</strong><span>RXYQ-TA · Guía de servicio →</span></button></article></section>
+{% include '_travers.html' %}
 {% set modelos = [('mt512','MT-512E 2HP','13','MT_512_E_2_HP_eef62f34fd','Un relé. Deshielo natural por paro del compresor.','60_v5_ES_81d1418705'),('mt514','MT-514E','03','MT_514_E_b311104305','Segunda salida configurable, entrada digital y dos recetas.','69_v5_ES_369448a223')] %}
 <section class="view" data-view="mtHub"><article class="pt-box"><small>FULL GAUGE</small><h2>Refrigeración</h2><p>Elige el modelo y la versión de la etiqueta. No uses estas tablas para variantes Log o Faston.</p>
 {% for id,name,rev,img,desc,pdf in modelos %}<button type="button" class="tc-tile" data-tc-open="{{ id }}"><img loading="lazy" src="/static/{{ img }}.png" alt="{{ name }}"><strong>{{ name }} · v{{ rev }}</strong><span>{{ desc }}</span><b>Programación →</b></button>{% endfor %}</article></section>
